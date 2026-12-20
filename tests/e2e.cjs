@@ -193,6 +193,8 @@ async function run(browser, profile) {
     const f = page.locator('[data-form="resa"]');
     await f.locator('[data-submit]').click();
     expect(await f.locator('[data-error]').isVisible(), 'erreur affichée');
+    expect((await f.locator('[data-error]').textContent()).includes('heure'), 'heure d\'arrivée obligatoire');
+    await f.locator('#resa-time').selectOption('12:00');
     await f.locator('#resa-name').fill('Jean');
     await f.locator('#resa-phone').fill('123');
     await f.locator('[data-submit]').click();
@@ -228,7 +230,10 @@ async function run(browser, profile) {
     await f.locator('.svc[data-service="soir"]').click();
     const slotsSoir = await f.locator('[data-slots] option').allTextContents();
     expect(slotsSoir[0] === '18h15' && slotsSoir.at(-1) === '21h30', 'créneaux soir 18h15–21h30');
-    await f.locator('[data-slots]').selectOption('19:00');
+    // 19h00 contient déjà 4 pizzas (démo) : 4 + 3 > 5 → grisé « Complet »
+    expect((await f.locator('[data-slots] option[value="19:00"]').isDisabled()), '19h00 complet pour 3 pizzas');
+    expect((await f.locator('[data-slots] option[value="19:00"]').textContent()).includes('Complet'), 'mention Complet');
+    await f.locator('[data-slots]').selectOption('19:15');
     await f.locator('#order-name').fill('Client Emporter');
     await f.locator('#order-phone').fill('+33 6 11 22 33 44');
     await page.locator('#bpanel-order').screenshot({ path: `${SHOTS}/${P}-order-form.png` });
@@ -292,9 +297,13 @@ async function run(browser, profile) {
     await proLogin(page);
     for (const g of ['today', 'tomorrow', 'future']) expect(await page.locator(`[data-pview="resa"] [data-group="${g}"]`).isVisible(), `groupe ${g}`);
     // Filtre Soir
-    await page.click('[data-filter="soir"]');
+    await page.click('[data-mode="resa"] [data-filter-svc="soir"]');
     expect((await page.locator('[data-pview="resa"] .svc-block.midi').count()) === 0, 'filtre soir');
-    await page.click('[data-filter="all"]');
+    expect((await page.locator('[data-pview="orders"] .svc-block.midi').count()) > 0, 'filtre Salle sans effet sur À emporter');
+    await page.click('[data-mode="resa"] [data-filter-svc="all"]');
+    await page.click('[data-mode="resa"] [data-filter-day="tomorrow"]');
+    expect((await page.locator('[data-pview="resa"] [data-group]').count()) === 1, 'filtre Demain');
+    await page.click('[data-mode="resa"] [data-filter-day="all"]');
     // Statut Arrivée
     const card = page.locator('[data-card="resa"]', { hasText: 'Karim Benali' });
     await card.locator('[data-set-status="annulee"]').click();
@@ -302,18 +311,25 @@ async function run(browser, profile) {
     await page.locator('[data-card="resa"]', { hasText: 'Karim Benali' }).locator('[data-set-status="arrivee"]').click();
     expect((await page.locator('[data-card="resa"]', { hasText: 'Karim Benali' }).getAttribute('data-status')) === 'arrivee', 'statut arrivée');
     // Ajout manuel
-    await page.click('[data-add-resa-toggle]');
-    await page.fill('[data-add-form] [name=date]', TUE);
-    await page.selectOption('[data-add-form] [name=service]', 'midi');
-    await page.fill('[data-add-form] [name=covers]', '3');
-    await page.fill('[data-add-form] [name=name]', 'Appel Téléphone');
-    await page.fill('[data-add-form] [name=phone]', '0612121212');
-    await page.fill('[data-add-form] [name=note]', 'Sans gluten');
-    await page.click('[data-add-form] button[type=submit]');
+    await page.click('[data-mode="resa"] [data-add-toggle]');
+    const af = '[data-add-form="resa"]';
+    await page.fill(`${af} [name=date]`, TUE);
+    await page.selectOption(`${af} [name=service]`, 'midi');
+    await page.fill(`${af} [name=covers]`, '3');
+    await page.selectOption(`${af} [name=time]`, '11:30');
+    await page.fill(`${af} [name=name]`, 'Appel Téléphone');
+    await page.fill(`${af} [name=phone]`, '0612121212');
+    await page.fill(`${af} [name=note]`, 'Sans gluten');
+    await page.click(`${af} button[type=submit]`);
     const tel = page.locator('[data-card="resa"]', { hasText: 'Appel Téléphone' });
     expect((await tel.count()) === 1, 'réservation téléphonique ajoutée');
     expect((await tel.textContent()).includes('Tél.'), 'source téléphone');
     expect((await tel.locator('a.call').getAttribute('href')) === 'tel:+33612121212', "lien d'appel");
+    // Tri chronologique par heure d'arrivée : 11h30 passe avant 12h30
+    const times = await page.locator(`[data-block="resa-${TUE}-midi"] [data-card="resa"]`).evaluateAll((els) => els.map((e) => e.dataset.time));
+    expect(JSON.stringify(times) === JSON.stringify([...times].sort()), 'tri par heure : ' + times.join(','));
+    expect(times[0] === '11:30', 'heure d\'arrivée affichée en premier');
+    expect((await tel.locator('.arrival').textContent()) === '11h30', 'heure d\'arrivée sur la carte');
     // Marquer complet demain soir
     await page.click(`[data-toggle-full="${TUE}|soir"]`);
     expect((await page.textContent(`[data-toggle-full="${TUE}|soir"]`)).includes('Rouvrir'), 'bouton Rouvrir');
@@ -348,6 +364,195 @@ async function run(browser, profile) {
     await page.click('[data-reset]');
     expect((await page.locator('[data-card="resa"]', { hasText: 'Appel Téléphone' }).count()) === 0, 'démo réinitialisée');
     expect((await page.locator('[data-card="resa"]').count()) > 0, 'données de démo rechargées');
+    await ctx.close();
+  });
+
+
+  // ------------------------------------------------ Séparation Salle / À emporter
+  await step(`[${P}] espace pro : Salle et À emporter totalement séparés`, async () => {
+    const { ctx, page } = await newPage(browser, profile, at('09:00'));
+    await proLogin(page);
+    const salle = page.locator('[data-ptab="resa"]');
+    const emp = page.locator('[data-ptab="orders"]');
+    expect(/\d+ tables? · \d+ couverts?/.test(await salle.textContent()), 'badge Salle : ' + (await salle.textContent()));
+    expect(/\d+ commandes? · \d+ portions?/.test(await emp.textContent()), 'badge À emporter : ' + (await emp.textContent()));
+    expect((await salle.textContent()).includes('5 tables · 21 couverts'), 'compteur du jour Salle : ' + (await salle.textContent()));
+    expect((await emp.textContent()).includes('4 commandes'), 'compteur du jour À emporter');
+    // Onglet Salle : uniquement des réservations, bouton réservation
+    expect(await page.isVisible('[data-mode="resa"]') && (await page.isHidden('[data-mode="orders"]')), 'Salle seule visible');
+    expect((await page.locator('[data-mode="resa"] [data-card="order"]').count()) === 0, 'aucune commande côté Salle');
+    expect((await page.locator('[data-mode="resa"] .slots').count()) === 0, 'pas de jauge créneaux côté Salle');
+    expect(await page.isVisible('text=+ Ajouter une réservation téléphonique'), 'bouton réservation visible');
+    expect(await page.isHidden('text=+ Ajouter une commande téléphonique'), 'bouton commande masqué');
+    await page.screenshot({ path: `${SHOTS}/${P}-pro-salle.png` });
+    // Onglet À emporter
+    await emp.click();
+    expect(await page.isHidden('[data-mode="resa"]'), 'Salle masquée');
+    expect((await page.locator('[data-mode="orders"] [data-card="resa"]').count()) === 0, 'aucune réservation côté À emporter');
+    expect((await page.locator('[data-mode="orders"] .gauge').count()) === 0, 'pas de jauge couverts côté À emporter');
+    expect((await page.locator('[data-mode="orders"] .slots').count()) > 0, 'jauge par créneau');
+    expect(await page.isVisible('text=+ Ajouter une commande téléphonique'), 'bouton commande visible');
+    expect(await page.isHidden('text=+ Ajouter une réservation téléphonique'), 'bouton réservation masqué');
+    await page.screenshot({ path: `${SHOTS}/${P}-pro-emporter.png` });
+    await ctx.close();
+  });
+
+  // ------------------------------------------------ Capacité par créneau (à emporter)
+  const THU = '2026-12-24';
+  const orderTab = async (page) => {
+    await page.click('[data-book-tab="order"]');
+    return page.locator('[data-form="order"]');
+  };
+  const addQty = async (f, id, n) => {
+    for (let i = 0; i < n; i++) await f.locator(`[data-item="${id}"] [data-inc]`).click();
+  };
+  const pickService = async (f, date, service) => {
+    await f.locator(`.date[data-date="${date}"]`).click();
+    await f.locator(`.svc[data-service="${service}"]`).click();
+  };
+
+  await step(`[${P}] 8 pizzas → 2 créneaux consécutifs bloqués, plus aucune pizza possible dessus`, async () => {
+    const { ctx, page, errors } = await newPage(browser, profile, at('09:00'));
+    await page.goto(BASE + '/');
+    let f = await orderTab(page);
+    await addQty(f, 'p-reine', 8);
+    await pickService(f, THU, 'soir');
+    expect((await f.locator('[data-slot-hint]').textContent()).includes('2 créneaux'), 'mention 2 créneaux');
+    expect(await f.locator('[data-slots] option[value="18:15"]').isDisabled(), '18h15 impossible (pas de créneau avant)');
+    await f.locator('[data-slots]').selectOption('19:30');
+    await f.locator('#order-name').fill('Grosse Commande');
+    await f.locator('#order-phone').fill('0611111111');
+    await f.locator('[data-submit]').click();
+    await page.locator('[data-confirmation="order"]').waitFor();
+    // Nouvelle commande d'une seule pizza
+    await page.click('[data-confirmation="order"] [data-again]');
+    await addQty(f, 'p-marguerite', 1);
+    await pickService(f, THU, 'soir');
+    for (const t of ['19:15', '19:30']) {
+      const opt = f.locator(`[data-slots] option[value="${t}"]`);
+      expect(await opt.isDisabled(), `${t} doit être bloqué`);
+      expect((await opt.textContent()).includes('Complet'), `${t} affiché Complet`);
+    }
+    for (const t of ['19:00', '19:45']) expect(!(await f.locator(`[data-slots] option[value="${t}"]`).isDisabled()), `${t} reste libre`);
+    // Un plat indien seul reste possible à 19h30 (cuisine indépendante du four)
+    await f.locator('[data-item="p-marguerite"] [data-dec]').click();
+    await f.locator('[data-pick-tab="indian"]').click();
+    await addQty(f, 'i-poulet-curry', 1);
+    expect(!(await f.locator('[data-slots] option[value="19:30"]').isDisabled()), 'plat indien possible à 19h30');
+    await page.locator('#bpanel-order').screenshot({ path: `${SHOTS}/${P}-slots-full.png` });
+    // Côté pro : 2 créneaux pleins + répartition visible
+    await proLogin(page);
+    await page.click('[data-ptab="orders"]');
+    const block = page.locator(`[data-block="orders-${THU}-soir"]`);
+    expect((await block.locator('[data-slot="19:15"]').getAttribute('data-full-p')) === 'true', '19h15 plein côté pro');
+    expect((await block.locator('[data-slot="19:30"]').getAttribute('data-full-p')) === 'true', '19h30 plein côté pro');
+    expect((await block.locator('[data-slot="19:30"]').getAttribute('data-p')) === '5', '19h30 : 5/5');
+    expect((await block.locator('[data-slot="19:15"]').getAttribute('data-p')) === '3', '19h15 : 3 pizzas (verrouillé)');
+    expect((await block.locator('[data-slot="19:45"]').getAttribute('data-full-p')) === 'false', '19h45 libre');
+    expect((await block.locator('[data-card="order"]', { hasText: 'Grosse Commande' }).locator('.prep').textContent()).includes('19h15'), 'répartition affichée');
+    await block.screenshot({ path: `${SHOTS}/${P}-pro-slots.png` });
+    expect(errors.length === 0, 'erreurs JS : ' + errors.join(' | '));
+    await ctx.close();
+  });
+
+  await step(`[${P}] plus de 10 pizzas → message + appel, validation impossible`, async () => {
+    const { ctx, page } = await newPage(browser, profile, at('09:00'));
+    await page.goto(BASE + '/');
+    const f = await orderTab(page);
+    await addQty(f, 'p-reine', 11);
+    await pickService(f, THU, 'soir');
+    const msg = f.locator('[data-slot-msg] [data-blocked-msg]');
+    expect(await msg.isVisible(), 'message grosse commande');
+    expect((await msg.textContent()).includes('10 pizzas'), 'mention 10 pizzas');
+    expect((await msg.locator('a[href="tel:+33458280305"]').count()) === 1, "bouton d'appel");
+    expect(await f.locator('[data-submit]').isDisabled(), 'validation désactivée');
+    await f.locator('[data-item="p-reine"] [data-dec]').click();
+    expect(await f.locator('[data-slot-msg] [data-blocked-msg]').count() === 0, '10 pizzas acceptées');
+    expect(!(await f.locator('[data-submit]').isDisabled()), 'validation réactivée');
+    await ctx.close();
+  });
+
+  await step(`[${P}] espace pro : blocage d'un créneau + commande téléphonique, conservés après reload`, async () => {
+    const { ctx, page, errors } = await newPage(browser, profile, at('09:00'));
+    await proLogin(page);
+    await page.click('[data-ptab="orders"]');
+    // Commande téléphonique de 8 pizzas jeudi soir pour 20h30
+    await page.click('[data-mode="orders"] [data-add-toggle]');
+    const af = '[data-add-form="orders"]';
+    await page.fill(`${af} [name=date]`, THU);
+    await page.selectOption(`${af} [name=service]`, 'soir');
+    await page.fill(`${af} [data-phone-item="p-calzone"] [data-phone-qty]`, '8');
+    await page.selectOption(`${af} [name=slot]`, '20:30');
+    await page.fill(`${af} [name=name]`, 'Mairie (tél.)');
+    await page.fill(`${af} [name=phone]`, '04 50 00 00 00');
+    expect((await page.textContent(`${af} [data-phone-sum]`)).includes('2 créneaux'), 'répartition annoncée');
+    await page.click(`${af} button[type=submit]`);
+    const block = () => page.locator(`[data-block="orders-${THU}-soir"]`);
+    expect((await block().locator('[data-card="order"]', { hasText: 'Mairie' }).count()) === 1, 'commande téléphonique ajoutée');
+    expect((await block().locator('[data-slot="20:15"]').getAttribute('data-full-p')) === 'true', '20h15 décompté');
+    expect((await block().locator('[data-slot="20:30"]').getAttribute('data-p')) === '5', '20h30 : 5/5');
+    // Blocage manuel du créneau de 21h00
+    await block().locator('[data-toggle-slot$="|21:00"]').click();
+    expect((await block().locator('[data-slot="21:00"]').getAttribute('data-blocked')) === 'true', '21h00 bloqué');
+    await page.reload();
+    await page.waitForSelector('[data-app]:not([hidden])');
+    await page.click('[data-ptab="orders"]');
+    expect((await block().locator('[data-slot="21:00"]').getAttribute('data-blocked')) === 'true', '21h00 toujours bloqué après reload');
+    expect((await block().locator('[data-slot="20:30"]').getAttribute('data-p')) === '5', 'charge 20h30 conservée après reload');
+    expect((await block().locator('[data-slot="20:15"]').getAttribute('data-full-p')) === 'true', '20h15 conservé après reload');
+    expect((await block().locator('[data-card="order"]', { hasText: 'Mairie' }).count()) === 1, 'commande conservée après reload');
+    // Effet immédiat sur le site public
+    await page.goto(BASE + '/');
+    const f = await orderTab(page);
+    await addQty(f, 'p-marguerite', 1);
+    await pickService(f, THU, 'soir');
+    for (const t of ['20:15', '20:30']) expect(await f.locator(`[data-slots] option[value="${t}"]`).isDisabled(), `${t} complet côté site`);
+    const o21 = f.locator('[data-slots] option[value="21:00"]');
+    expect(await o21.isDisabled(), '21h00 bloqué côté site');
+    expect((await o21.textContent()).includes('Indisponible'), 'mention Indisponible');
+    // Rouvrir
+    await proLogin(page);
+    await page.click('[data-ptab="orders"]');
+    await block().locator('[data-toggle-slot$="|21:00"]').click();
+    await page.reload();
+    await page.click('[data-ptab="orders"]');
+    expect((await block().locator('[data-slot="21:00"]').getAttribute('data-blocked')) === 'false', '21h00 rouvert');
+    expect(errors.length === 0, 'erreurs JS : ' + errors.join(' | '));
+    await ctx.close();
+  });
+
+  await step(`[${P}] salle : heure d'arrivée indicative, aucune limite par créneau`, async () => {
+    const { ctx, page } = await newPage(browser, profile, at('09:00'));
+    await page.goto(BASE + '/');
+    const f = page.locator('[data-form="resa"]');
+    await f.locator(`.date[data-date="${THU}"]`).click();
+    await f.locator('.svc[data-service="soir"]').click();
+    const opts = await f.locator('#resa-time option').evaluateAll((els) => els.map((e) => e.value).filter(Boolean));
+    expect(opts[0] === '18:30' && opts.at(-1) === '21:00', 'heures soir 18h30–21h00 : ' + opts.join(','));
+    // 4 réservations de 10 couverts à la même heure : seule la capacité globale (50) compte
+    for (let i = 0; i < 4; i++) {
+      await f.locator('#resa-covers').selectOption('10');
+      await f.locator('#resa-time').selectOption('20:00');
+      await f.locator('#resa-name').fill(`Groupe ${i + 1}`);
+      await f.locator('#resa-phone').fill('0622222222');
+      await f.locator('[data-submit]').click();
+      await page.locator('[data-confirmation="resa"]').waitFor();
+      await page.click('[data-confirmation="resa"] [data-again]');
+      await f.locator(`.date[data-date="${THU}"]`).click();
+      await f.locator('.svc[data-service="soir"]').click();
+    }
+    // 40/50 : 10 de plus encore possibles, puis le service est complet (capacité globale)
+    await f.locator('#resa-covers').selectOption('10');
+    expect(!(await f.locator('[data-submit]').isDisabled()), '10 couverts encore possibles');
+    await f.locator('#resa-time').selectOption('20:00');
+    await f.locator('#resa-name').fill('Groupe 5');
+    await f.locator('#resa-phone').fill('0622222222');
+    await f.locator('[data-submit]').click();
+    await page.locator('[data-confirmation="resa"]').waitFor();
+    await page.click('[data-confirmation="resa"] [data-again]');
+    await f.locator(`.date[data-date="${THU}"]`).click();
+    expect((await f.locator('.svc[data-service="soir"]').getAttribute('data-ok')) === 'false', 'soir complet à 50/50');
+    expect((await f.locator('.svc[data-service="midi"]').getAttribute('data-ok')) === 'true', 'midi indépendant');
     await ctx.close();
   });
 

@@ -53,8 +53,9 @@ const PhoneIcon = '<svg width="18" height="18" viewBox="0 0 24 24" fill="current
                 <span class="hint">Plus de {rules.maxCoversOnline}&nbsp;? <a href={restaurant.phoneHref}>Appelez-nous</a></span>
               </div>
               <div class="field">
-                <label for="resa-time">Heure d'arrivée <span class="hint">(indicative)</span></label>
-                <select id="resa-time" name="time" class="input" data-arrival></select>
+                <label for="resa-time">Heure d'arrivée souhaitée</label>
+                <select id="resa-time" name="time" class="input" data-arrival required></select>
+                <span class="hint">Indicative : seule la capacité de la salle compte.</span>
               </div>
             </div>
             <div class="field">
@@ -138,7 +139,9 @@ const PhoneIcon = '<svg width="18" height="18" viewBox="0 0 24 24" fill="current
             <div class="field" data-slot-field>
               <label for="order-slot">Heure de retrait</label>
               <select id="order-slot" name="slot" class="input" data-slots></select>
+              <span class="hint" data-slot-hint>Créneaux de 15 min · {rules.maxPizzasPerSlot} pizzas et {rules.maxIndianDishesPerSlot} plats indiens max par créneau (four & cuisine).</span>
             </div>
+            <div data-slot-msg></div>
           </fieldset>
           <fieldset class="step" data-details>
             <legend><span class="num">3</span> Vos coordonnées</legend>
@@ -766,14 +769,15 @@ const PhoneIcon = '<svg width="18" height="18" viewBox="0 0 24 24" fill="current
     serviceStatus,
     calendarBlock,
     bookableDates,
-    pickupSlots,
+    availableSlots,
+    planPickup,
+    countPortions,
+    arrivalTimes,
     formatDayParts,
     formatDayLong,
     formatPrice,
     buildOrderLines,
     uid,
-    toMinutes,
-    fromMinutes,
   } from '../lib/booking.mjs';
   import { rules, hours, texts, restaurant } from '../data/siteData.mjs';
 
@@ -953,13 +957,11 @@ const PhoneIcon = '<svg width="18" height="18" viewBox="0 0 24 24" fill="current
   const resaForm = document.querySelector('[data-form="resa"]');
   const arrival = resaForm.querySelector('[data-arrival]');
   function fillArrival(service) {
-    const h = hours.services[service || 'midi'];
+    // Heure indicative uniquement : aucune limite de places par créneau en salle
     const prev = arrival.value;
-    arrival.innerHTML = '<option value="">Peu importe</option>';
-    for (let m = toMinutes(h.open); m <= toMinutes(h.close) - 45; m += 15) {
-      const t = fromMinutes(m);
-      arrival.insertAdjacentHTML('beforeend', `<option value="${t}">${t.replace(':', 'h')}</option>`);
-    }
+    arrival.innerHTML =
+      '<option value="">Choisir une heure…</option>' +
+      arrivalTimes(service || 'midi').map((t) => `<option value="${t}">${t.replace(':', 'h')}</option>`).join('');
     if ([...arrival.options].some((o) => o.value === prev)) arrival.value = prev;
   }
   const resaPlanner = createPlanner(resaForm, 'resa', (s) => fillArrival(s.service));
@@ -972,6 +974,11 @@ const PhoneIcon = '<svg width="18" height="18" viewBox="0 0 24 24" fill="current
       resaPlanner.refresh();
       return showError(resaForm, reasonText(st.reason));
     }
+    if (!arrival.value) {
+      arrival.setAttribute('aria-invalid', 'true');
+      return showError(resaForm, 'Merci de choisir une heure d’arrivée souhaitée.');
+    }
+    arrival.setAttribute('aria-invalid', 'false');
     const err = validateContact(resaForm);
     if (err) return showError(resaForm, err);
     showError(resaForm, '');
@@ -1021,14 +1028,51 @@ const PhoneIcon = '<svg width="18" height="18" viewBox="0 0 24 24" fill="current
   const totalEl = orderForm.querySelector('[data-total]');
   const cartBar = document.querySelector('[data-cartbar]');
 
-  function fillSlots(s) {
-    const prev = slotsEl.value;
-    const slots = s.date && s.service ? pickupSlots(s.service, s.date) : [];
-    slotsEl.innerHTML = slots.map((t) => `<option value="${t}">${t.replace(':', 'h')}</option>`).join('');
-    if (slots.includes(prev)) slotsEl.value = prev;
-    slotField.hidden = !(s.status && s.status.ok) || !slots.length;
+  const slotMsg = orderForm.querySelector('[data-slot-msg]');
+  const orderSubmit = orderForm.querySelector('[data-submit]');
+  const cartPortions = () => countPortions(buildOrderLines(cart).lines);
+
+  function callAlert(text) {
+    const node = document.getElementById('tpl-blocked').content.cloneNode(true);
+    node.querySelector('[data-reason]').textContent = text;
+    slotMsg.appendChild(node);
   }
-  const orderPlanner = createPlanner(orderForm, 'order', fillSlots);
+
+  /** Recalcule en temps réel les créneaux de retrait selon le panier (pizzas / plats indiens). */
+  function fillSlots(s = orderPlanner?.state) {
+    if (!s) return;
+    const prev = slotsEl.value;
+    slotMsg.innerHTML = '';
+    const serviceOk = !!(s.status && s.status.ok);
+    const { pizzas, indian } = cartPortions();
+    let slotOk = false;
+    if (serviceOk && pizzas > rules.maxOnlinePizzasPerOrder) {
+      slotsEl.innerHTML = '';
+      slotField.hidden = true;
+      callAlert(texts.blocked.tooManyPizzas);
+    } else if (serviceOk) {
+      const slots = availableSlots({ db: store.load(), date: s.date, service: s.service, pizzas, indian });
+      slotsEl.innerHTML = slots
+        .map((x) => `<option value="${x.time}" ${x.ok ? '' : 'disabled'}>${x.time.replace(':', 'h')}${x.ok ? '' : x.reason === 'blocked' ? ' — Indisponible' : ' — Complet'}</option>`)
+        .join('');
+      const okTimes = slots.filter((x) => x.ok).map((x) => x.time);
+      slotsEl.value = okTimes.includes(prev) ? prev : okTimes[0] || '';
+      slotField.hidden = !slots.length;
+      slotOk = okTimes.length > 0;
+      if (!slotOk) callAlert(slots.length ? texts.blocked.noSlot : texts.blocked[`cutoff_${s.service}`]);
+      const span = Math.max(Math.ceil(pizzas / rules.maxPizzasPerSlot), Math.ceil(indian / rules.maxIndianDishesPerSlot));
+      orderForm.querySelector('[data-slot-hint]').textContent =
+        span > 1
+          ? `Grosse commande : préparation répartie sur ${span} créneaux consécutifs de ${rules.slotDurationMinutes} min avant votre retrait.`
+          : `Créneaux de ${rules.slotDurationMinutes} min · ${rules.maxPizzasPerSlot} pizzas et ${rules.maxIndianDishesPerSlot} plats indiens max par créneau (four & cuisine).`;
+    } else {
+      slotsEl.innerHTML = '';
+      slotField.hidden = true;
+    }
+    orderSubmit.disabled = !slotOk;
+  }
+  let orderPlanner;
+  orderPlanner = createPlanner(orderForm, 'order', (s) => fillSlots(s));
 
   document.querySelectorAll('[data-pick-tab]').forEach((t) =>
     t.addEventListener('click', () => {
@@ -1046,6 +1090,7 @@ const PhoneIcon = '<svg width="18" height="18" viewBox="0 0 24 24" fill="current
       : '<li class="empty">Ajoutez des pizzas ou des plats indiens avec le bouton +</li>';
     totalEl.textContent = formatPrice(total);
     updateCartBar();
+    fillSlots();
   }
   function updateCartBar() {
     if (!cartBar) return;
@@ -1093,6 +1138,14 @@ const PhoneIcon = '<svg width="18" height="18" viewBox="0 0 24 24" fill="current
     if (!lines.length) return showError(orderForm, 'Votre commande est vide : ajoutez au moins un plat.');
     const slot = slotsEl.value;
     if (!slot) return showError(orderForm, 'Merci de choisir une heure de retrait.');
+    const portions = countPortions(lines);
+    if (portions.pizzas > rules.maxOnlinePizzasPerOrder) return showError(orderForm, texts.blocked.tooManyPizzas);
+    // Re-vérification de la capacité du créneau au moment de valider (anti-surcharge du four)
+    const plan = planPickup({ db: store.load(), date, service, time: slot, ...portions });
+    if (!plan.ok) {
+      fillSlots();
+      return showError(orderForm, 'Ce créneau vient d’être complété : merci d’en choisir un autre.');
+    }
     const err = validateContact(orderForm);
     if (err) return showError(orderForm, err);
     showError(orderForm, '');
@@ -1104,6 +1157,8 @@ const PhoneIcon = '<svg width="18" height="18" viewBox="0 0 24 24" fill="current
       time: slot,
       lines,
       total,
+      slots: plan.slots, // charge répartie sur un ou plusieurs créneaux de 15 min
+      source: 'web',
       name: String(fd.get('name')).trim(),
       phone: String(fd.get('phone')).trim(),
       note: String(fd.get('note') || '').trim(),

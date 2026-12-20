@@ -73,13 +73,24 @@ export const rules = {
   // Capacité de la salle (couverts par service)
   capacity: { midi: 40, soir: 50 },
   maxCoversOnline: 10, // au-delà : appeler le restaurant
-  // Capacité commandes à emporter (nombre de commandes par service)
-  ordersCapacity: { midi: 25, soir: 35 },
-  // Créneaux de retrait à emporter
-  pickup: {
-    midi: { start: '11:30', end: '13:45', step: 15 },
-    soir: { start: '18:15', end: '21:30', step: 15 },
+
+  // --- SALLE : l'heure d'arrivée est indicative, AUCUNE limite par créneau ---
+  // Seule limite : la capacité globale du service (capacity ci-dessus).
+  arrivalTimes: {
+    midi: { start: '11:30', end: '13:30', step: 15 },
+    soir: { start: '18:30', end: '21:00', step: 15 },
   },
+
+  // --- À EMPORTER : capacité stricte par créneau de retrait de 15 min ---
+  slotDurationMinutes: 15,
+  pickup: {
+    midi: { start: '11:30', end: '13:45' },
+    soir: { start: '18:15', end: '21:30' },
+  },
+  maxPizzasPerSlot: 5, // four à pizza : 5 pizzas max par quart d'heure
+  maxIndianDishesPerSlot: 6, // cuisine indienne : 6 plats max par quart d'heure
+  maxOnlinePizzasPerOrder: 10, // au-delà : commande par téléphone
+  minPrepMinutes: 20, // délai minimum entre la commande et le retrait (jour même)
   // Statut appliqué automatiquement à toute réservation / commande validée
   defaultStatus: 'confirmee',
 };
@@ -226,6 +237,8 @@ export const texts = {
     cutoff_midi: "Les réservations et commandes en ligne pour ce midi sont closes depuis 10h00.",
     cutoff_soir: "Les réservations et commandes en ligne pour ce soir sont closes depuis 16h00.",
     full: 'Ce service est complet en ligne.',
+    tooManyPizzas: `Au-delà de ${rules.maxOnlinePizzasPerOrder} pizzas, appelez-nous directement : nous organiserons votre commande au mieux avec le four.`,
+    noSlot: "Plus aucun créneau de retrait n'est disponible pour cette quantité sur ce service (four et cuisine complets).",
     closed: 'Les commandes en ligne sont fermées pour ce service.',
     capacity: "Il ne reste pas assez de places en ligne pour ce nombre de couverts.",
     callUs: 'Appelez-nous, nous ferons notre possible pour vous trouver une solution :',

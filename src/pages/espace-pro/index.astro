@@ -1,6 +1,8 @@
 ---
 import Base from '../../layouts/Base.astro';
-import { restaurant, rules, hours } from '../../data/siteData.mjs';
+import { menu, rules, eggSupplement } from '../../data/siteData.mjs';
+import { formatPrice } from '../../lib/booking.mjs';
+const sections = Object.values(menu);
 ---
 
 <Base title="Espace pro — CHEZ ALEX (démo)" description="Espace professionnel CHEZ ALEX" noindex bodyClass="pro-body">
@@ -33,52 +35,129 @@ import { restaurant, rules, hours } from '../../data/siteData.mjs';
       </div>
     </header>
 
-    <nav class="ptabs" role="tablist" aria-label="Sections">
-      <button role="tab" aria-selected="true" data-ptab="resa">🍽️ Réservations <span class="count" data-count-resa>0</span></button>
-      <button role="tab" aria-selected="false" data-ptab="orders">🥡 À emporter <span class="count" data-count-orders>0</span></button>
+    <!-- Deux univers totalement séparés -->
+    <nav class="modes" role="tablist" aria-label="Sur place ou à emporter">
+      <button role="tab" class="mode-tab mode-salle" aria-selected="true" aria-controls="mode-resa" data-ptab="resa">
+        <span class="mt-icon" aria-hidden="true">🍽️</span>
+        <span class="mt-text">
+          <strong>Salle / Sur place</strong>
+          <span class="mt-badge" data-badge-resa>—</span>
+        </span>
+      </button>
+      <button role="tab" class="mode-tab mode-emporter" aria-selected="false" aria-controls="mode-orders" data-ptab="orders">
+        <span class="mt-icon" aria-hidden="true">🍕</span>
+        <span class="mt-text">
+          <strong>Commandes à emporter</strong>
+          <span class="mt-badge" data-badge-orders>—</span>
+        </span>
+      </button>
     </nav>
 
-    <div class="toolbar">
-      <div class="filters" role="group" aria-label="Filtrer par service">
-        <button type="button" data-filter="all" aria-pressed="true">Tous</button>
-        <button type="button" data-filter="midi" aria-pressed="false">Midi</button>
-        <button type="button" data-filter="soir" aria-pressed="false">Soir</button>
+    <!-- ============================ SALLE ============================ -->
+    <section class="mode theme-salle" id="mode-resa" data-mode="resa" role="tabpanel" aria-label="Salle / Sur place">
+      <div class="toolbar">
+        <div class="filters" role="group" aria-label="Jour">
+          <button type="button" data-filter-day="all" aria-pressed="true">Tout</button>
+          <button type="button" data-filter-day="today" aria-pressed="false">Aujourd'hui</button>
+          <button type="button" data-filter-day="tomorrow" aria-pressed="false">Demain</button>
+          <button type="button" data-filter-day="future" aria-pressed="false">À venir</button>
+        </div>
+        <div class="filters" role="group" aria-label="Service">
+          <button type="button" data-filter-svc="all" aria-pressed="true">Midi + Soir</button>
+          <button type="button" data-filter-svc="midi" aria-pressed="false">Midi</button>
+          <button type="button" data-filter-svc="soir" aria-pressed="false">Soir</button>
+        </div>
+        <label class="goto"><span>Voir une date</span><input type="date" class="input" data-goto /></label>
+        <button type="button" class="btn btn-sm btn-accent add-toggle" data-add-toggle>+ Ajouter une réservation téléphonique</button>
       </div>
-      <label class="goto">
-        <span>Voir une date</span>
-        <input type="date" class="input" data-goto />
-      </label>
-      <button type="button" class="btn btn-sm btn-tomato" data-add-resa-toggle>+ Réservation téléphonique</button>
-    </div>
 
-    <!-- Ajout manuel -->
-    <form class="add-form" data-add-form hidden>
-      <h2>Nouvelle réservation (téléphone)</h2>
-      <div class="add-grid">
-        <label>Date<input type="date" name="date" class="input" required /></label>
-        <label>Service
-          <select name="service" class="input">
-            <option value="midi">Midi</option>
-            <option value="soir">Soir</option>
-          </select>
-        </label>
-        <label>Couverts<input type="number" name="covers" class="input" min="1" max="60" value="2" required /></label>
-        <label>Heure<input type="time" name="time" class="input" /></label>
-        <label>Nom<input name="name" class="input" required /></label>
-        <label>Téléphone<input name="phone" type="tel" class="input" required /></label>
-        <label class="wide">Notes / allergies<input name="note" class="input" placeholder="Allergies, chaise bébé…" /></label>
-      </div>
-      <p class="err" data-add-error hidden></p>
-      <div class="add-actions">
-        <button type="button" class="btn btn-sm btn-ghost" data-add-cancel>Annuler</button>
-        <button type="submit" class="btn btn-sm btn-tomato">Ajouter (Confirmée)</button>
-      </div>
-    </form>
+      <form class="add-form" data-add-form="resa" hidden>
+        <h2>Nouvelle réservation en salle (téléphone)</h2>
+        <div class="add-grid">
+          <label>Date<input type="date" name="date" class="input" required /></label>
+          <label>Service
+            <select name="service" class="input"><option value="midi">Midi</option><option value="soir">Soir</option></select>
+          </label>
+          <label>Couverts<input type="number" name="covers" class="input" min="1" max="60" value="2" required /></label>
+          <label>Heure d'arrivée<select name="time" class="input" data-arrival-select></select></label>
+          <label>Nom<input name="name" class="input" required /></label>
+          <label>Téléphone<input name="phone" type="tel" class="input" required /></label>
+          <label class="wide">Notes / allergies<input name="note" class="input" placeholder="Allergies, chaise bébé…" /></label>
+        </div>
+        <p class="hint">L'heure d'arrivée est indicative : seule la capacité du service ({rules.capacity.midi} couverts le midi, {rules.capacity.soir} le soir) est contrôlée.</p>
+        <p class="err" data-add-error hidden></p>
+        <div class="add-actions">
+          <button type="button" class="btn btn-sm btn-ghost" data-add-cancel>Annuler</button>
+          <button type="submit" class="btn btn-sm btn-accent">Ajouter (Confirmée)</button>
+        </div>
+      </form>
 
-    <main class="board">
-      <section data-pview="resa" aria-label="Réservations"></section>
-      <section data-pview="orders" aria-label="Commandes à emporter" hidden></section>
-    </main>
+      <div class="board" data-pview="resa"></div>
+    </section>
+
+    <!-- ========================= À EMPORTER ========================= -->
+    <section class="mode theme-emporter" id="mode-orders" data-mode="orders" role="tabpanel" aria-label="Commandes à emporter" hidden>
+      <div class="toolbar">
+        <div class="filters" role="group" aria-label="Jour">
+          <button type="button" data-filter-day="all" aria-pressed="true">Tout</button>
+          <button type="button" data-filter-day="today" aria-pressed="false">Aujourd'hui</button>
+          <button type="button" data-filter-day="tomorrow" aria-pressed="false">Demain</button>
+          <button type="button" data-filter-day="future" aria-pressed="false">À venir</button>
+        </div>
+        <div class="filters" role="group" aria-label="Service">
+          <button type="button" data-filter-svc="all" aria-pressed="true">Midi + Soir</button>
+          <button type="button" data-filter-svc="midi" aria-pressed="false">Midi</button>
+          <button type="button" data-filter-svc="soir" aria-pressed="false">Soir</button>
+        </div>
+        <label class="goto"><span>Voir une date</span><input type="date" class="input" data-goto /></label>
+        <button type="button" class="btn btn-sm btn-accent add-toggle" data-add-toggle>+ Ajouter une commande téléphonique</button>
+      </div>
+
+      <form class="add-form" data-add-form="orders" hidden>
+        <h2>Nouvelle commande à emporter (téléphone)</h2>
+        <div class="add-grid">
+          <label>Date<input type="date" name="date" class="input" required /></label>
+          <label>Service
+            <select name="service" class="input"><option value="midi">Midi</option><option value="soir">Soir</option></select>
+          </label>
+          <label>Heure de retrait<select name="slot" class="input" data-phone-slot></select></label>
+          <label>Nom<input name="name" class="input" required /></label>
+          <label>Téléphone<input name="phone" type="tel" class="input" required /></label>
+          <label class="wide">Commentaire<input name="note" class="input" placeholder="Sans oignons, bien cuite…" /></label>
+        </div>
+        <div class="phone-items">
+          {
+            sections.map((sec) => (
+              <div class={`pi-col pi-${sec.id}`}>
+                <h3>{sec.id === 'pizzas' ? '🍕 Pizzas' : '🍛 Plats indiens (Halal)'}</h3>
+                <ul>
+                  {sec.categories.flatMap((c) => c.items).map((it) => (
+                    <li data-phone-item={it.id}>
+                      <span class="pi-name">{it.name} <small>{formatPrice(it.price)}</small></span>
+                      {sec.id === 'pizzas' && (
+                        <label class="pi-egg" title={`Supplément œuf +${eggSupplement} €`}>
+                          <input type="checkbox" data-phone-egg /> œuf
+                        </label>
+                      )}
+                      <input type="number" class="input pi-qty" min="0" max="50" value="0" inputmode="numeric" data-phone-qty aria-label={`Quantité ${it.name}`} />
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            ))
+          }
+        </div>
+        <p class="phone-sum" data-phone-sum>Aucun article.</p>
+        <p class="err" data-add-error hidden></p>
+        <div class="add-actions">
+          <button type="button" class="btn btn-sm btn-ghost" data-add-cancel>Annuler</button>
+          <button type="submit" class="btn btn-sm btn-accent">Ajouter (Confirmée)</button>
+        </div>
+      </form>
+
+      <div class="board" data-pview="orders"></div>
+    </section>
+
     <div class="toast" data-toast role="status" aria-live="polite"></div>
   </div>
 </Base>
@@ -91,6 +170,22 @@ import { restaurant, rules, hours } from '../../data/siteData.mjs';
   .pro-body .muted {
     color: var(--muted);
   }
+  .theme-salle {
+    --accent: #3d5a80;
+    --accent-dark: #2c4260;
+    --accent-soft: #e7eef6;
+  }
+  .theme-emporter {
+    --accent: #c4622d;
+    --accent-dark: #9c4a1f;
+    --accent-soft: #fbeee6;
+  }
+  .btn-accent {
+    --bg: var(--accent);
+  }
+  .btn-accent:hover {
+    --bg: var(--accent-dark);
+  }
   /* Login */
   .login {
     min-height: 100vh;
@@ -101,7 +196,10 @@ import { restaurant, rules, hours } from '../../data/siteData.mjs';
       radial-gradient(circle at 20% 20%, rgba(200, 54, 43, 0.35), transparent 40%),
       radial-gradient(circle at 80% 80%, rgba(109, 21, 40, 0.5), transparent 45%), var(--charcoal);
   }
-  .login[hidden] {
+  .login[hidden],
+  .app[hidden],
+  .mode[hidden],
+  .add-form[hidden] {
     display: none;
   }
   .login-card {
@@ -171,14 +269,8 @@ import { restaurant, rules, hours } from '../../data/siteData.mjs';
     color: var(--muted);
   }
 
-  /* App */
-  .app[hidden] {
-    display: none;
-  }
+  /* Barre du haut */
   .topbar {
-    position: sticky;
-    top: 0;
-    z-index: 20;
     background: var(--charcoal);
     color: #fff;
     display: flex;
@@ -215,49 +307,93 @@ import { restaurant, rules, hours } from '../../data/siteData.mjs';
   .tb-actions .btn-ghost {
     color: #fff;
   }
-  .ptabs {
+
+  /* Onglets Salle / À emporter */
+  .modes {
+    position: sticky;
+    top: 0;
+    z-index: 20;
     display: grid;
     grid-template-columns: 1fr 1fr;
-    gap: 0.5rem;
-    padding: 0.8rem clamp(0.8rem, 3vw, 1.6rem) 0;
+    gap: 0.6rem;
+    padding: 0.7rem clamp(0.8rem, 3vw, 1.6rem);
+    background: rgba(243, 237, 227, 0.94);
+    backdrop-filter: blur(8px);
+    -webkit-backdrop-filter: blur(8px);
+    border-bottom: 1px solid var(--line);
+  }
+  .mode-tab {
+    display: flex;
+    align-items: center;
+    gap: 0.8rem;
+    text-align: left;
+    padding: 0.8rem 1rem;
+    border-radius: 16px;
+    border: 3px solid var(--accent);
+    background: #fff;
+    color: var(--accent-dark);
+    cursor: pointer;
+    min-height: 72px;
+    transition: all 0.2s var(--ease);
+  }
+  .mode-salle {
+    --accent: #3d5a80;
+    --accent-dark: #2c4260;
+  }
+  .mode-emporter {
+    --accent: #c4622d;
+    --accent-dark: #9c4a1f;
+  }
+  .mode-tab[aria-selected='true'] {
+    background: var(--accent);
+    color: #fff;
+    box-shadow: 0 10px 24px -12px var(--accent);
+  }
+  .mode-tab[aria-selected='false'] {
+    opacity: 0.85;
+  }
+  .mt-icon {
+    font-size: 2rem;
+    line-height: 1;
+  }
+  .mt-text {
+    display: grid;
+    gap: 0.2rem;
+  }
+  .mt-text strong {
+    font-size: 1.12rem;
+  }
+  .mt-badge {
+    display: inline-block;
+    width: fit-content;
+    font-size: 0.82rem;
+    font-weight: 700;
+    padding: 0.15rem 0.6rem;
+    border-radius: 999px;
+    background: var(--accent);
+    color: #fff;
+    font-variant-numeric: tabular-nums;
+  }
+  .mode-tab[aria-selected='true'] .mt-badge {
+    background: #fff;
+    color: var(--accent-dark);
+  }
+
+  .mode {
     max-width: 1300px;
     margin: 0 auto;
-  }
-  .ptabs button {
-    min-height: 54px;
-    border-radius: 14px;
-    border: 2px solid var(--line);
-    background: #fff;
-    font-weight: 800;
-    font-size: 1.02rem;
-    cursor: pointer;
-  }
-  .ptabs button[aria-selected='true'] {
-    background: var(--charcoal);
-    color: #fff;
-    border-color: var(--charcoal);
-  }
-  .count {
-    display: inline-block;
-    min-width: 1.6rem;
-    padding: 0.05rem 0.45rem;
-    border-radius: 999px;
-    background: var(--tomato);
-    color: #fff;
-    font-size: 0.82rem;
-    margin-left: 0.3rem;
+    padding: 0 clamp(0.8rem, 3vw, 1.6rem) 4rem;
   }
   .toolbar {
     display: flex;
     flex-wrap: wrap;
     gap: 0.6rem;
     align-items: center;
-    padding: 0.8rem clamp(0.8rem, 3vw, 1.6rem);
-    max-width: 1300px;
-    margin: 0 auto;
+    padding: 0.9rem 0;
   }
   .filters {
     display: inline-flex;
+    flex-wrap: wrap;
     background: #fff;
     border-radius: 999px;
     padding: 4px;
@@ -266,14 +402,15 @@ import { restaurant, rules, hours } from '../../data/siteData.mjs';
   .filters button {
     border: 0;
     background: none;
-    padding: 0.45rem 1rem;
+    padding: 0.4rem 0.85rem;
     border-radius: 999px;
     font-weight: 700;
     cursor: pointer;
-    min-height: 38px;
+    min-height: 36px;
+    font-size: 0.9rem;
   }
   .filters button[aria-pressed='true'] {
-    background: var(--tomato);
+    background: var(--accent);
     color: #fff;
   }
   .goto {
@@ -288,28 +425,24 @@ import { restaurant, rules, hours } from '../../data/siteData.mjs';
     padding: 0.3rem 0.6rem;
     width: auto;
   }
-  .toolbar [data-add-resa-toggle] {
+  .add-toggle {
     margin-left: auto;
   }
   .add-form {
-    max-width: 1300px;
-    margin: 0 auto 1rem;
     background: #fff;
     border-radius: 16px;
     padding: 1.2rem;
     box-shadow: var(--shadow);
-    width: calc(100% - 2 * clamp(0.8rem, 3vw, 1.6rem));
+    border-top: 5px solid var(--accent);
+    margin-bottom: 1rem;
     animation: pop 0.3s var(--ease);
-  }
-  .add-form[hidden] {
-    display: none;
   }
   .add-form h2 {
     font-size: 1.3rem;
   }
   .add-grid {
     display: grid;
-    grid-template-columns: repeat(4, 1fr);
+    grid-template-columns: repeat(3, 1fr);
     gap: 0.7rem;
   }
   .add-grid label {
@@ -327,28 +460,70 @@ import { restaurant, rules, hours } from '../../data/siteData.mjs';
     gap: 0.5rem;
     margin-top: 0.8rem;
   }
-  .board {
-    max-width: 1300px;
-    margin: 0 auto;
-    padding: 0 clamp(0.8rem, 3vw, 1.6rem) 4rem;
+  .phone-items {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 1rem;
+    margin-top: 1rem;
   }
+  .pi-col h3 {
+    font-family: var(--font-sans);
+    font-size: 1rem;
+    margin-bottom: 0.4rem;
+  }
+  .pi-col ul {
+    list-style: none;
+    margin: 0;
+    padding: 0.3rem 0.6rem;
+    max-height: 300px;
+    overflow: auto;
+    border: 1.5px solid var(--line);
+    border-radius: 12px;
+  }
+  .pi-col li {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    padding: 0.3rem 0;
+    border-bottom: 1px dashed var(--line);
+  }
+  .pi-name {
+    flex: 1;
+    font-size: 0.9rem;
+    font-weight: 600;
+  }
+  .pi-name small {
+    color: var(--muted);
+    font-weight: 500;
+  }
+  .pi-egg {
+    font-size: 0.78rem;
+    display: inline-flex;
+    gap: 0.2rem;
+    align-items: center;
+  }
+  .pi-qty {
+    width: 64px;
+    min-height: 38px;
+    padding: 0.3rem 0.4rem;
+    text-align: center;
+  }
+  .phone-sum {
+    font-weight: 700;
+    margin: 0.8rem 0 0;
+  }
+  .phone-sum.warn {
+    color: var(--danger);
+  }
+
+  /* Tableau */
   .day-group {
-    margin-top: 1.4rem;
+    margin-top: 0.8rem;
   }
   .day-group > h2 {
     font-size: 1.5rem;
-    display: flex;
-    align-items: center;
-    gap: 0.6rem;
-    margin-bottom: 0.7rem;
-  }
-  .day-group > h2 .pill {
-    font-family: var(--font-sans);
-    font-size: 0.75rem;
-    background: var(--charcoal);
-    color: #fff;
-    border-radius: 999px;
-    padding: 0.15rem 0.6rem;
+    margin-bottom: 0.5rem;
+    color: var(--accent-dark);
   }
   .closed-day {
     background: repeating-linear-gradient(-45deg, #efe7da 0 8px, #e9e0d1 8px 16px);
@@ -363,16 +538,18 @@ import { restaurant, rules, hours } from '../../data/siteData.mjs';
     margin: 1rem 0 0.5rem;
     text-transform: capitalize;
   }
+  .empty {
+    color: var(--muted);
+    font-size: 0.9rem;
+    margin: 0;
+  }
   .svc-block {
     background: #fff;
     border-radius: 18px;
     box-shadow: 0 4px 18px -10px rgba(0, 0, 0, 0.25);
     padding: 1rem;
     margin-bottom: 1rem;
-    border-top: 5px solid var(--saffron);
-  }
-  .svc-block.soir {
-    border-top-color: var(--bordeaux);
+    border-top: 5px solid var(--accent);
   }
   .svc-block.is-full {
     background: #fff6f4;
@@ -408,7 +585,8 @@ import { restaurant, rules, hours } from '../../data/siteData.mjs';
   }
   .stats {
     display: flex;
-    gap: 1rem;
+    flex-wrap: wrap;
+    gap: 0.4rem 1rem;
     font-size: 0.9rem;
   }
   .stats b {
@@ -442,24 +620,115 @@ import { restaurant, rules, hours } from '../../data/siteData.mjs';
     color: var(--muted);
     margin-bottom: 0.8rem;
   }
+
+  /* Charge par créneau de 15 min */
+  .slots {
+    background: var(--accent-soft);
+    border-radius: 14px;
+    padding: 0.7rem;
+    margin-bottom: 0.9rem;
+  }
+  .slots summary {
+    cursor: pointer;
+    font-weight: 800;
+    font-size: 0.92rem;
+    color: var(--accent-dark);
+  }
+  .slot-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
+    gap: 0.4rem;
+    margin-top: 0.6rem;
+  }
+  .slot {
+    display: grid;
+    grid-template-columns: 3.2rem minmax(0, 1fr) auto;
+    gap: 0.15rem 0.5rem;
+    align-items: center;
+    background: #fff;
+    border-radius: 10px;
+    padding: 0.45rem 0.55rem;
+    border: 1.5px solid transparent;
+    font-size: 0.8rem;
+  }
+  .slot.full {
+    border-color: #f0b8ae;
+    background: #fff4f2;
+  }
+  .slot.blocked {
+    background: repeating-linear-gradient(-45deg, #f6eeee 0 6px, #efe4e4 6px 12px);
+    border-color: var(--danger);
+  }
+  .slot-time {
+    font-weight: 900;
+    font-size: 0.95rem;
+    grid-row: span 2;
+  }
+  .slot-line {
+    display: flex;
+    align-items: center;
+    gap: 0.35rem;
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+  }
+  .slot-bar {
+    flex: 1;
+    height: 6px;
+    min-width: 18px;
+    border-radius: 99px;
+    background: #eee5d7;
+    overflow: hidden;
+  }
+  .slot-bar span {
+    display: block;
+    height: 100%;
+    background: var(--ok);
+  }
+  .slot-bar.full span {
+    background: var(--danger);
+  }
+  .slot-bar.mid span {
+    background: var(--warn);
+  }
+  .slot-state {
+    font-weight: 800;
+    font-size: 0.68rem;
+    color: var(--danger);
+    text-transform: uppercase;
+  }
+  .slot button {
+    grid-row: span 2;
+    grid-column: 3;
+    grid-row-start: 1;
+    border: 1.5px solid var(--line);
+    background: #fff;
+    border-radius: 8px;
+    font-size: 0.75rem;
+    font-weight: 700;
+    padding: 0.35rem 0.5rem;
+    cursor: pointer;
+    min-height: 34px;
+  }
+  .slot.blocked button {
+    background: var(--danger);
+    border-color: var(--danger);
+    color: #fff;
+  }
+
   .cards {
     display: grid;
     grid-template-columns: repeat(auto-fill, minmax(290px, 1fr));
     gap: 0.7rem;
   }
-  .empty {
-    color: var(--muted);
-    font-size: 0.9rem;
-    margin: 0;
-  }
   .pcard {
     border: 1.5px solid var(--line);
+    border-left: 5px solid var(--accent);
     border-radius: 14px;
     padding: 0.85rem;
     display: grid;
     gap: 0.5rem;
-    background: #fff;
     align-content: start;
+    background: #fff;
     transition: box-shadow 0.2s, opacity 0.2s;
   }
   .pcard:hover {
@@ -469,10 +738,7 @@ import { restaurant, rules, hours } from '../../data/siteData.mjs';
   .pcard[data-status='recuperee'] {
     opacity: 0.55;
   }
-  .pcard[data-status='arrivee'] {
-    border-color: var(--ok);
-    background: #f4fbf6;
-  }
+  .pcard[data-status='arrivee'],
   .pcard[data-status='prete'] {
     border-color: var(--ok);
     background: #f4fbf6;
@@ -501,12 +767,23 @@ import { restaurant, rules, hours } from '../../data/siteData.mjs';
     text-align: right;
     line-height: 1.1;
     white-space: nowrap;
+    color: var(--accent-dark);
   }
   .pc-big small {
     display: block;
     font-size: 0.7rem;
     font-weight: 600;
     color: var(--muted);
+  }
+  .arrival {
+    display: inline-block;
+    background: var(--accent);
+    color: #fff;
+    font-weight: 800;
+    border-radius: 8px;
+    padding: 0.05rem 0.45rem;
+    margin-right: 0.3rem;
+    font-variant-numeric: tabular-nums;
   }
   .note {
     background: #fff7e0;
@@ -529,6 +806,14 @@ import { restaurant, rules, hours } from '../../data/siteData.mjs';
     background: #eee5d7;
     white-space: nowrap;
     display: inline-block;
+  }
+  .prep {
+    font-size: 0.8rem;
+    font-weight: 700;
+    color: var(--accent-dark);
+    background: var(--accent-soft);
+    border-radius: 8px;
+    padding: 0.3rem 0.5rem;
   }
   .status-row {
     display: flex;
@@ -600,6 +885,12 @@ import { restaurant, rules, hours } from '../../data/siteData.mjs';
     justify-content: space-between;
     gap: 0.5rem;
   }
+  .order-lines li > span:first-of-type {
+    margin-right: auto;
+  }
+  .order-lines li::before {
+    margin-right: 0.3rem;
+  }
   .order-lines .sec-indian::before {
     content: '✦ ';
     color: var(--bordeaux);
@@ -629,10 +920,39 @@ import { restaurant, rules, hours } from '../../data/siteData.mjs';
     transform: translate(-50%, 0);
   }
   @media (max-width: 760px) {
-    .add-grid {
+    .modes {
+      gap: 0.4rem;
+      padding: 0.5rem;
+    }
+    .mode-tab {
+      flex-direction: column;
+      align-items: center;
+      text-align: center;
+      gap: 0.3rem;
+      padding: 0.6rem 0.4rem;
+    }
+    .mt-icon {
+      font-size: 1.6rem;
+    }
+    .mt-text {
+      justify-items: center;
+    }
+    .mt-text strong {
+      font-size: 0.92rem;
+    }
+    .mt-badge {
+      font-size: 0.7rem;
+      white-space: nowrap;
+      padding: 0.15rem 0.45rem;
+    }
+    .add-grid,
+    .phone-items {
       grid-template-columns: 1fr 1fr;
     }
-    .toolbar [data-add-resa-toggle] {
+    .phone-items {
+      grid-template-columns: 1fr;
+    }
+    .add-toggle {
       margin-left: 0;
       width: 100%;
     }
@@ -646,10 +966,6 @@ import { restaurant, rules, hours } from '../../data/siteData.mjs';
     }
     .cards {
       grid-template-columns: 1fr;
-    }
-    .ptabs button {
-      font-size: 0.92rem;
-      white-space: nowrap;
     }
   }
 </style>
@@ -667,16 +983,32 @@ import { restaurant, rules, hours } from '../../data/siteData.mjs';
     calendarBlock,
     uid,
     toMinutes,
+    serviceSlots,
+    arrivalTimes,
+    slotLoad,
+    SLOT_CAP,
+    planPickup,
+    forcePlan,
+    buildOrderLines,
+    countPortions,
+    orderAllocation,
   } from '../../lib/booking.mjs';
-  import { pro, rules, hours, reservationStatuses, orderStatuses, restaurant } from '../../data/siteData.mjs';
+  import { pro, rules, hours, reservationStatuses, orderStatuses } from '../../data/siteData.mjs';
 
-  const $ = (s) => document.querySelector(s);
-  const $$ = (s) => document.querySelectorAll(s);
+  const $ = (s, root = document) => root.querySelector(s);
+  const $$ = (s, root = document) => root.querySelectorAll(s);
   const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
   const telHref = (p) => 'tel:' + String(p).replace(/[^\d+]/g, '').replace(/^0/, '+33');
+  const hm = (t) => String(t || '').replace(':', 'h');
+  const plural = (n, w) => `${n} ${w}${n > 1 ? 's' : ''}`;
   const ALLERGY = /allerg|gluten|lactose|arachide|cacahu|noix|fruits? à coque|cajou|crustac|œuf|oeuf|végan|vegan|intol/i;
   const SERVICES = ['midi', 'soir'];
-  const view = { tab: 'resa', filter: 'all', extraDates: new Set() };
+  // État propre à chaque onglet : jamais partagé entre Salle et À emporter
+  const view = {
+    tab: 'resa',
+    resa: { day: 'all', svc: 'all', extra: new Set() },
+    orders: { day: 'all', svc: 'all', extra: new Set() },
+  };
 
   // ------------------------------ Session ------------------------------
   const isAuthed = () => Number(localStorage.getItem(pro.sessionKey) || 0) > Date.now();
@@ -694,7 +1026,6 @@ import { restaurant, rules, hours } from '../../data/siteData.mjs';
     $('#pin').value = '';
     $('#pin').focus();
   }
-
   $('[data-login-form]').addEventListener('submit', (e) => {
     e.preventDefault();
     const ok = $('#pin').value.trim() === pro.demoPin;
@@ -717,7 +1048,8 @@ import { restaurant, rules, hours } from '../../data/siteData.mjs';
   $('[data-reset]').addEventListener('click', () => {
     if (!confirm('Réinitialiser toutes les données de démonstration ?')) return;
     store.reset();
-    view.extraDates.clear();
+    view.resa.extra.clear();
+    view.orders.extra.clear();
     render();
     toast('Démo réinitialisée');
   });
@@ -735,47 +1067,69 @@ import { restaurant, rules, hours } from '../../data/siteData.mjs';
     b.addEventListener('click', () => {
       view.tab = b.dataset.ptab;
       $$('[data-ptab]').forEach((x) => x.setAttribute('aria-selected', String(x === b)));
-      $$('[data-pview]').forEach((v) => (v.hidden = v.dataset.pview !== view.tab));
-      $('[data-add-resa-toggle]').hidden = view.tab !== 'resa';
-      $('[data-add-form]').hidden = true;
+      $$('[data-mode]').forEach((m) => (m.hidden = m.dataset.mode !== view.tab));
     }),
   );
-  $$('[data-filter]').forEach((b) =>
-    b.addEventListener('click', () => {
-      view.filter = b.dataset.filter;
-      $$('[data-filter]').forEach((x) => x.setAttribute('aria-pressed', String(x === b)));
-      render();
-    }),
-  );
-  $('[data-goto]').addEventListener('change', (e) => {
-    const d = e.target.value;
-    if (!d) return;
-    view.extraDates.add(d);
-    render();
-    setTimeout(() => document.getElementById(`d-${view.tab}-${d}`)?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 50);
-  });
 
-  // Ajout manuel
-  const addForm = $('[data-add-form]');
-  $('[data-add-resa-toggle]').addEventListener('click', () => {
-    addForm.hidden = !addForm.hidden;
-    if (!addForm.hidden) {
+  // Filtres, date et ajout : chaque onglet a les siens
+  $$('[data-mode]').forEach((mode) => {
+    const kind = mode.dataset.mode;
+    $$('[data-filter-day]', mode).forEach((b) =>
+      b.addEventListener('click', () => {
+        view[kind].day = b.dataset.filterDay;
+        $$('[data-filter-day]', mode).forEach((x) => x.setAttribute('aria-pressed', String(x === b)));
+        render();
+      }),
+    );
+    $$('[data-filter-svc]', mode).forEach((b) =>
+      b.addEventListener('click', () => {
+        view[kind].svc = b.dataset.filterSvc;
+        $$('[data-filter-svc]', mode).forEach((x) => x.setAttribute('aria-pressed', String(x === b)));
+        render();
+      }),
+    );
+    $('[data-goto]', mode).addEventListener('change', (e) => {
+      const d = e.target.value;
+      if (!d) return;
+      view[kind].extra.add(d);
+      view[kind].day = 'all';
+      $$('[data-filter-day]', mode).forEach((x) => x.setAttribute('aria-pressed', String(x.dataset.filterDay === 'all')));
+      render();
+      setTimeout(() => document.getElementById(`d-${kind}-${d}`)?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 50);
+    });
+    const form = $('[data-add-form]', mode);
+    const f = (n) => form.querySelector(`[name=${n}]`);
+    $('[data-add-toggle]', mode).addEventListener('click', () => {
+      form.hidden = !form.hidden;
+      if (form.hidden) return;
       const p = parisNow();
-      const f = (n) => addForm.querySelector(`[name=${n}]`);
       f('date').min = p.date;
       if (!f('date').value) f('date').value = p.date;
       f('service').value = p.minutes >= toMinutes('15:00') ? 'soir' : 'midi';
+      kind === 'resa' ? fillArrivalSelect() : refreshPhoneOrder();
       f('name').focus();
-    }
+    });
+    $('[data-add-cancel]', mode).addEventListener('click', () => {
+      form.reset();
+      form.hidden = true;
+      if (kind === 'orders') refreshPhoneOrder();
+    });
   });
-  $('[data-add-cancel]').addEventListener('click', () => {
-    addForm.reset();
-    addForm.hidden = true;
-  });
-  addForm.addEventListener('submit', (e) => {
+
+  // ---------------------- Ajout réservation (Salle) ----------------------
+  const resaForm = $('[data-add-form="resa"]');
+  function fillArrivalSelect() {
+    const sel = $('[data-arrival-select]');
+    const prev = sel.value;
+    sel.innerHTML = '<option value="">—</option>' + arrivalTimes(resaForm.querySelector('[name=service]').value).map((t) => `<option value="${t}">${hm(t)}</option>`).join('');
+    if ([...sel.options].some((o) => o.value === prev)) sel.value = prev;
+  }
+  resaForm.querySelector('[name=service]').addEventListener('change', fillArrivalSelect);
+  fillArrivalSelect();
+  resaForm.addEventListener('submit', (e) => {
     e.preventDefault();
-    const fd = new FormData(addForm);
-    const err = $('[data-add-error]');
+    const fd = new FormData(resaForm);
+    const err = $('[data-add-error]', resaForm);
     const r = {
       id: uid('r'),
       date: String(fd.get('date')),
@@ -795,16 +1149,105 @@ import { restaurant, rules, hours } from '../../data/siteData.mjs';
       return;
     }
     if (isClosedDay(r.date) && !confirm('Le restaurant est fermé ce jour-là (dimanche). Ajouter quand même ?')) return;
-    const db = store.load();
-    const after = coversFor(db, r.date, r.service) + r.covers;
+    const after = coversFor(store.load(), r.date, r.service) + r.covers;
     if (after > rules.capacity[r.service] && !confirm(`Attention : ${after} couverts pour une capacité de ${rules.capacity[r.service]}. Ajouter quand même ?`)) return;
     err.hidden = true;
     store.update((d) => d.reservations.push(r));
-    view.extraDates.add(r.date);
-    addForm.reset();
-    addForm.hidden = true;
+    view.resa.extra.add(r.date);
+    resaForm.reset();
+    resaForm.hidden = true;
     render();
     toast(`Réservation de ${r.name} ajoutée`);
+  });
+
+  // ------------------- Ajout commande (À emporter) -------------------
+  const orderForm = $('[data-add-form="orders"]');
+  const phoneCart = () => {
+    const cart = {};
+    $$('[data-phone-item]', orderForm).forEach((li) => {
+      const qty = Math.max(0, Number(li.querySelector('[data-phone-qty]').value) || 0);
+      if (qty) cart[li.dataset.phoneItem] = { qty, egg: !!li.querySelector('[data-phone-egg]')?.checked };
+    });
+    return buildOrderLines(cart);
+  };
+  function refreshPhoneOrder() {
+    const f = (n) => orderForm.querySelector(`[name=${n}]`);
+    const date = f('date').value;
+    const service = f('service').value;
+    const { lines, total } = phoneCart();
+    const c = countPortions(lines);
+    const sel = $('[data-phone-slot]', orderForm);
+    const prev = sel.value;
+    const db = store.load();
+    const load = date ? slotLoad(db, date, service) : null;
+    sel.innerHTML = serviceSlots(service)
+      .map((t) => {
+        let label = hm(t);
+        if (load) {
+          const plan = planPickup({ db, date, service, time: t, ...c, load });
+          if (!plan.ok) label += plan.reason === 'blocked' ? ' — bloqué' : ' — complet';
+          else if (c.pizzas || c.indian) label += ' ✓';
+        }
+        return `<option value="${t}">${label}</option>`;
+      })
+      .join('');
+    if ([...sel.options].some((o) => o.value === prev)) sel.value = prev;
+    const sum = $('[data-phone-sum]', orderForm);
+    const span = Math.max(Math.ceil(c.pizzas / SLOT_CAP.pizzas), Math.ceil(c.indian / SLOT_CAP.indian));
+    sum.textContent = lines.length
+      ? `${plural(c.pizzas, 'pizza')} · ${plural(c.indian, 'plat indien')} · ${formatPrice(total)}${span > 1 ? ` · réparti sur ${span} créneaux de ${rules.slotDurationMinutes} min` : ''}`
+      : 'Aucun article.';
+    sum.classList.toggle('warn', span > 1);
+  }
+  orderForm.addEventListener('input', refreshPhoneOrder);
+  orderForm.addEventListener('change', refreshPhoneOrder);
+  orderForm.addEventListener('submit', (e) => {
+    e.preventDefault();
+    const fd = new FormData(orderForm);
+    const err = $('[data-add-error]', orderForm);
+    const { lines, total } = phoneCart();
+    const date = String(fd.get('date'));
+    const service = String(fd.get('service'));
+    const time = String(fd.get('slot'));
+    const name = String(fd.get('name')).trim();
+    const phone = String(fd.get('phone')).trim();
+    const fail = (m) => {
+      err.textContent = m;
+      err.hidden = false;
+    };
+    if (!date || !name || !phone || !time) return fail('Date, heure, nom et téléphone sont obligatoires.');
+    if (!lines.length) return fail('Ajoutez au moins un article.');
+    const c = countPortions(lines);
+    let plan = planPickup({ db: store.load(), date, service, time, ...c });
+    let slots = plan.slots;
+    if (!plan.ok) {
+      const why = plan.reason === 'blocked' ? 'ce créneau est bloqué' : plan.reason === 'too_early' ? 'pas assez de créneaux avant cette heure' : 'capacité du four / de la cuisine dépassée';
+      if (!confirm(`Attention : ${why}. Forcer l'ajout de la commande ?`)) return;
+      slots = forcePlan({ service, time, ...c });
+    }
+    err.hidden = true;
+    const o = {
+      id: uid('c'),
+      date,
+      service,
+      time,
+      lines,
+      total,
+      slots,
+      name,
+      phone,
+      note: String(fd.get('note') || '').trim(),
+      status: rules.defaultStatus,
+      source: 'telephone',
+      createdAt: new Date().toISOString(),
+    };
+    store.update((d) => d.orders.push(o));
+    view.orders.extra.add(date);
+    orderForm.reset();
+    orderForm.hidden = true;
+    refreshPhoneOrder();
+    render();
+    toast(`Commande de ${name} ajoutée — jauge du site mise à jour`);
   });
 
   // ------------------------------ Rendu ------------------------------
@@ -812,16 +1255,18 @@ import { restaurant, rules, hours } from '../../data/siteData.mjs';
     const today = parisNow().date;
     const tomorrow = addDays(today, 1);
     const items = kind === 'resa' ? db.reservations : db.orders;
-    const closures = kind === 'resa' ? db.closures.resa : db.closures.orders;
-    const dates = new Set([today, tomorrow, ...view.extraDates]);
+    const dates = new Set([today, tomorrow, ...view[kind].extra]);
     items.forEach((x) => x.date >= today && dates.add(x.date));
-    Object.keys(closures).forEach((d) => d >= today && dates.add(d));
+    const closures = kind === 'resa' ? [db.closures.resa] : [db.closures.orders, db.closures.slots || {}];
+    closures.forEach((c) => Object.keys(c).forEach((d) => d >= today && dates.add(d)));
     const sorted = [...dates].filter((d) => d >= today).sort();
-    return [
+    const groups = [
       { id: 'today', title: "Aujourd'hui", dates: [today] },
       { id: 'tomorrow', title: 'Demain', dates: [tomorrow] },
       { id: 'future', title: 'Dates futures', dates: sorted.filter((d) => d > tomorrow) },
     ];
+    const day = view[kind].day;
+    return day === 'all' ? groups : groups.filter((g) => g.id === day);
   }
 
   function serviceTags(kind, date, service, db) {
@@ -830,23 +1275,22 @@ import { restaurant, rules, hours } from '../../data/siteData.mjs';
     const closed = kind === 'resa' ? db.closures.resa?.[date]?.[service] : db.closures.orders?.[date]?.[service];
     if (closed) tags.push(`<span class="svc-tag">${kind === 'resa' ? 'Complet' : 'Commandes fermées'}</span>`);
     const block = calendarBlock(date, service);
-    if (block?.startsWith('cutoff')) tags.push(`<span class="svc-tag cutoff">En ligne clos (${rules.cutoff[service].replace(':', 'h')})</span>`);
+    if (block?.startsWith('cutoff')) tags.push(`<span class="svc-tag cutoff">En ligne clos (${hm(rules.cutoff[service])})</span>`);
     if (date === p.date) {
       const h = hours.services[service];
-      const current = service === (p.minutes >= toMinutes('15:00') ? 'soir' : 'midi');
       if (p.minutes >= toMinutes(h.open) - 60 && p.minutes < toMinutes(h.close)) tags.push('<span class="svc-tag now">En cours</span>');
-      else if (current) tags.push('<span class="svc-tag now">Service à venir</span>');
+      else if (service === (p.minutes >= toMinutes('15:00') ? 'soir' : 'midi')) tags.push('<span class="svc-tag now">Service à venir</span>');
     }
     return tags.join('');
   }
 
   function resaCard(r) {
     const allergy = r.note && ALLERGY.test(r.note);
-    return `<article class="pcard" data-card="resa" data-id="${r.id}" data-status="${r.status}">
+    return `<article class="pcard" data-card="resa" data-id="${r.id}" data-status="${r.status}" data-time="${esc(r.time || '')}">
       <div class="pc-top">
         <div>
-          <div class="pc-name">${esc(r.name)}</div>
-          <div class="pc-meta">${r.time ? '🕒 ' + esc(r.time.replace(':', 'h')) + ' · ' : ''}${esc(r.phone)} <span class="src">${r.source === 'telephone' ? '📞 Tél.' : '🌐 En ligne'}</span></div>
+          <div class="pc-name">${r.time ? `<span class="arrival">${esc(hm(r.time))}</span>` : '<span class="arrival">—</span>'}${esc(r.name)}</div>
+          <div class="pc-meta">${esc(r.phone)} <span class="src">${r.source === 'telephone' ? '📞 Tél.' : '🌐 En ligne'}</span></div>
         </div>
         <div class="pc-big">${r.covers}<small>couvert${r.covers > 1 ? 's' : ''}</small></div>
       </div>
@@ -859,14 +1303,19 @@ import { restaurant, rules, hours } from '../../data/siteData.mjs';
   }
 
   function orderCard(o) {
+    const alloc = orderAllocation(o);
+    const c = countPortions(o.lines);
+    const prep = alloc.length > 1 ? `<div class="prep">🔥 Préparation répartie : ${alloc.map((a) => `${hm(a.time)} (${[a.pizzas && a.pizzas + '🍕', a.indian && a.indian + '🍛'].filter(Boolean).join(' ')})`).join(' → ')}</div>` : '';
     return `<article class="pcard" data-card="order" data-id="${o.id}" data-status="${o.status}">
       <div class="pc-top">
         <div>
           <div class="pc-name">${esc(o.name)}</div>
-          <div class="pc-meta">${esc(o.phone)}</div>
+          <div class="pc-meta">${esc(o.phone)} <span class="src">${o.source === 'telephone' ? '📞 Tél.' : '🌐 En ligne'}</span></div>
+          <div class="pc-meta">${[c.pizzas && plural(c.pizzas, 'pizza'), c.indian && plural(c.indian, 'plat indien')].filter(Boolean).join(' · ')}</div>
         </div>
-        <div class="pc-big">${esc(o.time.replace(':', 'h'))}<small>retrait</small></div>
+        <div class="pc-big">${esc(hm(o.time))}<small>retrait</small></div>
       </div>
+      ${prep}
       <ul class="order-lines">
         ${o.lines.map((l) => `<li class="sec-${l.section}"><span>${l.qty} × ${esc(l.name)}${l.egg ? ' <b>+ œuf</b>' : ''}</span><span>${formatPrice(l.total)}</span></li>`).join('')}
         <li><strong>Total</strong><strong>${formatPrice(o.total)}</strong></li>
@@ -879,9 +1328,34 @@ import { restaurant, rules, hours } from '../../data/siteData.mjs';
     </article>`;
   }
 
+  function slotRow(date, service, t, L) {
+    const fullP = L.blocked || L.lock.pizzas || L.pizzas >= SLOT_CAP.pizzas;
+    const fullI = L.blocked || L.lock.indian || L.indian >= SLOT_CAP.indian;
+    const bar = (v, cap, full) => {
+      const pct = Math.min(100, Math.round((v / cap) * 100));
+      return `<span class="slot-bar ${full ? 'full' : pct >= 60 ? 'mid' : ''}"><span style="width:${full && !v ? 100 : pct}%"></span></span>`;
+    };
+    const state = L.blocked
+      ? 'Bloqué'
+      : fullP && fullI
+        ? 'Complet'
+        : fullP
+          ? L.lock.pizzas ? 'Pizzas : complet (grosse cde)' : 'Pizzas : complet'
+          : fullI
+            ? 'Indien : complet'
+            : '';
+    return `<div class="slot ${L.blocked ? 'blocked' : fullP || fullI ? 'full' : ''}" data-slot="${t}" data-p="${L.pizzas}" data-i="${L.indian}" data-full-p="${fullP}" data-blocked="${L.blocked}">
+      <span class="slot-time">${hm(t)}</span>
+      <span class="slot-line">🍕 ${L.pizzas}/${SLOT_CAP.pizzas} ${bar(L.pizzas, SLOT_CAP.pizzas, fullP)} 🍛 ${L.indian}/${SLOT_CAP.indian} ${bar(L.indian, SLOT_CAP.indian, fullI)}</span>
+      <span class="slot-state">${state}</span>
+      <button type="button" data-toggle-slot="${date}|${service}|${t}" aria-label="${L.blocked ? 'Rouvrir' : 'Bloquer'} le créneau de ${hm(t)}">${L.blocked ? 'Rouvrir' : 'Bloquer'}</button>
+    </div>`;
+  }
+
   function serviceBlock(kind, date, service, db) {
     const h = hours.services[service];
     if (kind === 'resa') {
+      // Tri chronologique par heure d'arrivée (indicative)
       const list = db.reservations.filter((r) => r.date === date && r.service === service).sort((a, b) => (a.time || '99').localeCompare(b.time || '99'));
       const active = list.filter((r) => r.status !== 'annulee');
       const covers = coversFor(db, date, service);
@@ -892,29 +1366,40 @@ import { restaurant, rules, hours } from '../../data/siteData.mjs';
         <div class="svc-head">
           <h3>${h.label}</h3>${serviceTags('resa', date, service, db)}
           <div class="stats"><span><b>${active.length}</b> table${active.length > 1 ? 's' : ''}</span><span><b data-covers>${covers}</b> / ${cap} couverts</span></div>
-          <button type="button" class="btn btn-sm ${full ? 'btn-light' : 'btn-tomato'}" data-toggle-full="${date}|${service}">${full ? 'Rouvrir' : 'Marquer complet'}</button>
+          <button type="button" class="btn btn-sm ${full ? 'btn-light' : 'btn-accent'}" data-toggle-full="${date}|${service}">${full ? 'Rouvrir' : 'Marquer complet'}</button>
         </div>
-        <div class="gauge ${pct >= 100 ? 'over' : pct >= 80 ? 'warn' : ''}" role="meter" aria-valuemin="0" aria-valuemax="${cap}" aria-valuenow="${covers}" aria-label="Taux de remplissage"><span style="width:${pct}%"></span></div>
-        <div class="gauge-label">${pct}% de la capacité · ${Math.max(0, cap - covers)} place(s) restante(s)${full ? ' · <strong>fermé à la réservation en ligne</strong>' : ''}</div>
+        <div class="gauge ${pct >= 100 ? 'over' : pct >= 80 ? 'warn' : ''}" role="meter" aria-valuemin="0" aria-valuemax="${cap}" aria-valuenow="${covers}" aria-label="Couverts réservés"><span style="width:${pct}%"></span></div>
+        <div class="gauge-label">${pct}% de la salle · ${Math.max(0, cap - covers)} place(s) restante(s)${full ? ' · <strong>fermé à la réservation en ligne</strong>' : ''}</div>
         <div class="cards">${list.length ? list.map(resaCard).join('') : '<p class="empty">Aucune réservation pour ce service.</p>'}</div>
       </div>`;
     }
     const list = ordersFor(db, date, service).sort((a, b) => a.time.localeCompare(b.time));
     const active = list.filter((o) => o.status !== 'annulee');
+    const portions = active.reduce((s, o) => {
+      const c = countPortions(o.lines);
+      return { pizzas: s.pizzas + c.pizzas, indian: s.indian + c.indian };
+    }, { pizzas: 0, indian: 0 });
     const ca = active.reduce((s, o) => s + o.total, 0);
     const closed = !!db.closures.orders?.[date]?.[service];
+    const load = slotLoad(db, date, service);
+    const times = serviceSlots(service);
+    const nFull = times.filter((t) => load[t].blocked || load[t].lock.pizzas || load[t].pizzas >= SLOT_CAP.pizzas).length;
     return `<div class="svc-block ${service} ${closed ? 'is-full' : ''}" data-block="orders-${date}-${service}">
       <div class="svc-head">
         <h3>${h.label}</h3>${serviceTags('orders', date, service, db)}
-        <div class="stats"><span><b>${active.length}</b> commande${active.length > 1 ? 's' : ''}</span><span><b>${formatPrice(ca)}</b></span></div>
-        <button type="button" class="btn btn-sm ${closed ? 'btn-light' : 'btn-tomato'}" data-toggle-orders="${date}|${service}">${closed ? 'Rouvrir les commandes' : 'Fermer les commandes'}</button>
+        <div class="stats"><span><b>${active.length}</b> commande${active.length > 1 ? 's' : ''}</span><span>🍕 <b>${portions.pizzas}</b></span><span>🍛 <b>${portions.indian}</b></span><span><b>${formatPrice(ca)}</b></span></div>
+        <button type="button" class="btn btn-sm ${closed ? 'btn-light' : 'btn-accent'}" data-toggle-orders="${date}|${service}">${closed ? 'Rouvrir les commandes' : 'Fermer les commandes'}</button>
       </div>
+      <details class="slots" open data-slots="${date}|${service}">
+        <summary>Charge par créneau de ${rules.slotDurationMinutes} min — four : ${SLOT_CAP.pizzas} pizzas · cuisine : ${SLOT_CAP.indian} plats indiens (${nFull} créneau${nFull > 1 ? 'x' : ''} plein${nFull > 1 ? 's' : ''} côté pizzas)</summary>
+        <div class="slot-grid">${times.map((t) => slotRow(date, service, t, load[t])).join('')}</div>
+      </details>
       <div class="cards">${list.length ? list.map(orderCard).join('') : '<p class="empty">Aucune commande pour ce service.</p>'}</div>
     </div>`;
   }
 
   function renderView(kind, db) {
-    const services = view.filter === 'all' ? SERVICES : [view.filter];
+    const services = view[kind].svc === 'all' ? SERVICES : [view[kind].svc];
     return dayGroups(db, kind)
       .map((g) => {
         const body = g.dates.length
@@ -928,7 +1413,7 @@ import { restaurant, rules, hours } from '../../data/siteData.mjs';
                 return title + services.map((s) => serviceBlock(kind, d, s, db)).join('');
               })
               .join('')
-          : '<p class="empty">Aucune réservation à venir au-delà de demain. Utilisez « Voir une date » pour gérer une date précise.</p>';
+          : '<p class="empty">Rien de prévu au-delà de demain. Utilisez « Voir une date » pour gérer une date précise.</p>';
         return `<div class="day-group" data-group="${g.id}"><h2>${g.title}</h2>${body}</div>`;
       })
       .join('');
@@ -940,56 +1425,75 @@ import { restaurant, rules, hours } from '../../data/siteData.mjs';
     const today = parisNow().date;
     $('[data-pview="resa"]').innerHTML = renderView('resa', db);
     $('[data-pview="orders"]').innerHTML = renderView('orders', db);
-    $('[data-count-resa]').textContent = String(db.reservations.filter((r) => r.date >= today && r.status !== 'annulee').length);
-    $('[data-count-orders]').textContent = String(db.orders.filter((o) => o.date >= today && !['annulee', 'recuperee'].includes(o.status)).length);
+    // Compteurs du jour en direct
+    const rToday = db.reservations.filter((r) => r.date === today && r.status !== 'annulee');
+    const covers = rToday.reduce((s, r) => s + Number(r.covers || 0), 0);
+    const oToday = db.orders.filter((o) => o.date === today && o.status !== 'annulee');
+    const portions = oToday.reduce((s, o) => s + o.lines.reduce((x, l) => x + l.qty, 0), 0);
+    $('[data-badge-resa]').textContent = `${plural(rToday.length, 'table')} · ${plural(covers, 'couvert')}`;
+    $('[data-badge-orders]').textContent = `${plural(oToday.length, 'commande')} · ${plural(portions, 'portion')}`;
     tick();
   }
 
-  // Actions (délégation)
-  $('.board').addEventListener('click', (e) => {
-    const t = e.target.closest('button');
-    if (!t) return;
-    if (t.dataset.setStatus) {
-      const card = t.closest('[data-card]');
-      const kind = card.dataset.card;
-      store.update((db) => {
-        const list = kind === 'resa' ? db.reservations : db.orders;
-        const it = list.find((x) => x.id === card.dataset.id);
-        if (it) it.status = t.dataset.setStatus;
-      });
-      render();
-      toast(`Statut : ${t.textContent}`);
-    } else if (t.dataset.toggleFull || t.dataset.toggleOrders) {
-      const kind = t.dataset.toggleFull ? 'resa' : 'orders';
-      const [date, service] = (t.dataset.toggleFull || t.dataset.toggleOrders).split('|');
-      let nowClosed = false;
-      store.update((db) => {
-        const c = db.closures[kind];
-        c[date] ||= {};
-        nowClosed = !c[date][service];
-        if (nowClosed) c[date][service] = true;
-        else delete c[date][service];
-        if (!Object.keys(c[date]).length) delete c[date];
-      });
-      render();
-      toast(
-        kind === 'resa'
-          ? nowClosed ? 'Service marqué complet — réservations en ligne bloquées' : 'Service rouvert à la réservation'
-          : nowClosed ? 'Commandes en ligne fermées pour ce service' : 'Commandes en ligne rouvertes',
-      );
-    }
-  });
+  // Actions (délégation par onglet)
+  $$('.board').forEach((board) =>
+    board.addEventListener('click', (e) => {
+      const t = e.target.closest('button');
+      if (!t) return;
+      if (t.dataset.setStatus) {
+        const card = t.closest('[data-card]');
+        const kind = card.dataset.card;
+        store.update((db) => {
+          const it = (kind === 'resa' ? db.reservations : db.orders).find((x) => x.id === card.dataset.id);
+          if (it) it.status = t.dataset.setStatus;
+        });
+        render();
+        toast(`Statut : ${t.textContent}`);
+      } else if (t.dataset.toggleFull || t.dataset.toggleOrders) {
+        const kind = t.dataset.toggleFull ? 'resa' : 'orders';
+        const [date, service] = (t.dataset.toggleFull || t.dataset.toggleOrders).split('|');
+        let nowClosed = false;
+        store.update((db) => {
+          const c = db.closures[kind];
+          c[date] ||= {};
+          nowClosed = !c[date][service];
+          if (nowClosed) c[date][service] = true;
+          else delete c[date][service];
+          if (!Object.keys(c[date]).length) delete c[date];
+        });
+        render();
+        toast(
+          kind === 'resa'
+            ? nowClosed ? 'Service marqué complet — réservations en ligne bloquées' : 'Service rouvert à la réservation'
+            : nowClosed ? 'Commandes en ligne fermées pour ce service' : 'Commandes en ligne rouvertes',
+        );
+      } else if (t.dataset.toggleSlot) {
+        const [date, service, time] = t.dataset.toggleSlot.split('|');
+        let nowBlocked = false;
+        store.update((db) => {
+          const c = (db.closures.slots ||= {});
+          c[date] ||= {};
+          c[date][service] ||= {};
+          nowBlocked = !c[date][service][time];
+          if (nowBlocked) c[date][service][time] = true;
+          else delete c[date][service][time];
+          if (!Object.keys(c[date][service]).length) delete c[date][service];
+          if (!Object.keys(c[date]).length) delete c[date];
+        });
+        render();
+        toast(nowBlocked ? `Créneau de ${hm(time)} bloqué` : `Créneau de ${hm(time)} rouvert`);
+      }
+    }),
+  );
 
   function tick() {
     const el = $('[data-clock]');
     if (!el) return;
     const p = parisNow();
-    const hh = String(Math.floor(p.minutes / 60)).padStart(2, '0');
-    const mm = String(p.minutes % 60).padStart(2, '0');
-    el.textContent = `${formatDayLong(p.date)} · ${hh}h${mm}`;
+    el.textContent = `${formatDayLong(p.date)} · ${String(Math.floor(p.minutes / 60)).padStart(2, '0')}h${String(p.minutes % 60).padStart(2, '0')}`;
   }
 
-  // Synchronisation : nouvelles réservations depuis le site public (autre onglet)
+  // Synchronisation : nouvelles réservations / commandes depuis le site public (autre onglet)
   window.addEventListener('storage', (e) => {
     if (e.key === pro.storageKey && isAuthed()) render();
     if (e.key === pro.sessionKey && !isAuthed()) showLogin();

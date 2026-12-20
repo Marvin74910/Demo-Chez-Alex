@@ -1,6 +1,6 @@
 // Tests unitaires des règles métier (cutoff, dimanche, complet, capacité)
 import assert from 'node:assert/strict';
-import { serviceStatus, calendarBlock, emptyData, pickupSlots, parisNow, buildOrderLines } from '../src/lib/booking.mjs';
+import { serviceStatus, calendarBlock, emptyData, pickupSlots, parisNow, buildOrderLines, planPickup, slotLoad, availableSlots, arrivalTimes, serviceSlots } from '../src/lib/booking.mjs';
 
 // Lundi 21 décembre 2026 — heure de Paris = UTC+1 en hiver
 const at = (hhmm, day = '2026-12-21') => new Date(`${day}T${hhmm}:00+01:00`);
@@ -61,5 +61,59 @@ t('total commande + supplément œuf', () => {
   const { total, lines } = buildOrderLines({ 'p-reine': { qty: 2, egg: true }, 'i-butter-chicken': { qty: 1, egg: true } });
   assert.equal(total, 2 * 12.5 + 16);
   assert.equal(lines.find((l) => l.id === 'i-butter-chicken').egg, false);
+});
+
+// ------------------------- Capacité par créneau (à emporter) -------------------------
+const book = (db, date, service, time, pizzas, indian = 0) => {
+  const plan = planPickup({ db, date, service, time, pizzas, indian });
+  assert.equal(plan.ok, true, `réservation ${pizzas}p à ${time} : ${plan.reason}`);
+  db.orders.push({ date, service, time, lines: [], slots: plan.slots, status: 'confirmee' });
+  return plan;
+};
+t('créneaux de 15 min', () => {
+  assert.equal(serviceSlots('midi').length, 10);
+  assert.equal(serviceSlots('soir').length, 14);
+});
+t('commande standard : 5 pizzas max par créneau', () => {
+  const db = emptyData();
+  book(db, TUE, 'soir', '19:30', 3);
+  assert.equal(planPickup({ db, date: TUE, service: 'soir', time: '19:30', pizzas: 2 }).ok, true);
+  assert.equal(planPickup({ db, date: TUE, service: 'soir', time: '19:30', pizzas: 3 }).reason, 'full');
+  assert.equal(planPickup({ db, date: TUE, service: 'soir', time: '19:45', pizzas: 3 }).ok, true);
+});
+t('plats indiens : 6 max par créneau, indépendants des pizzas', () => {
+  const db = emptyData();
+  book(db, TUE, 'soir', '19:30', 5, 6);
+  assert.equal(planPickup({ db, date: TUE, service: 'soir', time: '19:30', indian: 1 }).reason, 'full');
+  assert.equal(planPickup({ db, date: TUE, service: 'soir', time: '19:45', indian: 6 }).ok, true);
+});
+t('grosse commande 8 pizzas → 2 créneaux consécutifs verrouillés', () => {
+  const db = emptyData();
+  const plan = book(db, TUE, 'soir', '19:30', 8);
+  assert.deepEqual(plan.slots.map((s) => [s.time, s.pizzas]), [['19:15', 3], ['19:30', 5]]);
+  for (const t of ['19:15', '19:30']) assert.equal(planPickup({ db, date: TUE, service: 'soir', time: t, pizzas: 1 }).reason, 'full');
+  // les plats indiens restent possibles, et les créneaux voisins aussi
+  assert.equal(planPickup({ db, date: TUE, service: 'soir', time: '19:30', indian: 2 }).ok, true);
+  assert.equal(planPickup({ db, date: TUE, service: 'soir', time: '19:00', pizzas: 5 }).ok, true);
+  assert.equal(planPickup({ db, date: TUE, service: 'soir', time: '19:45', pizzas: 5 }).ok, true);
+});
+t('grosse commande : capacité cumulée nécessaire', () => {
+  const db = emptyData();
+  book(db, TUE, 'soir', '19:15', 3); // il reste 2 à 19h15
+  assert.equal(planPickup({ db, date: TUE, service: 'soir', time: '19:30', pizzas: 8 }).reason, 'full'); // 2 + 5 < 8
+  assert.equal(planPickup({ db, date: TUE, service: 'soir', time: '19:30', pizzas: 7 }).ok, true); // 2 + 5 = 7
+  assert.equal(planPickup({ db, date: TUE, service: 'soir', time: '18:15', pizzas: 6 }).reason, 'too_early');
+});
+t('créneau bloqué manuellement', () => {
+  const db = emptyData();
+  db.closures.slots = { [TUE]: { soir: { '20:00': true } } };
+  assert.equal(planPickup({ db, date: TUE, service: 'soir', time: '20:00', pizzas: 1 }).reason, 'blocked');
+  assert.equal(planPickup({ db, date: TUE, service: 'soir', time: '20:15', pizzas: 8 }).reason, 'full'); // 20h00 bloqué
+  assert.equal(availableSlots({ db, date: TUE, service: 'soir', now: at('08:00') }).find((s) => s.time === '20:00').ok, false);
+  assert.equal(slotLoad(db, TUE, 'soir')['20:00'].blocked, true);
+});
+t('salle : heures d\'arrivée indicatives 11h30–13h30 / 18h30–21h00', () => {
+  assert.deepEqual([arrivalTimes('midi')[0], arrivalTimes('midi').at(-1)], ['11:30', '13:30']);
+  assert.deepEqual([arrivalTimes('soir')[0], arrivalTimes('soir').at(-1)], ['18:30', '21:00']);
 });
 console.log(`\n${n} tests OK`);
