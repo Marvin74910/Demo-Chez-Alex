@@ -10,7 +10,23 @@ const t = (name, fn) => { fn(); n++; console.log('  ✓', name); };
 
 t('heure de Paris', () => assert.deepEqual(parisNow(at('09:59')), { date: MON, minutes: 599 }));
 t('midi ouvert à 09h59 le jour même', () => assert.equal(calendarBlock(MON, 'midi', at('09:59')), null));
-t('midi bloqué à 10h00 le jour même', () => assert.equal(calendarBlock(MON, 'midi', at('10:00')), 'cutoff_midi'));
+t('salle : midi bloqué à 10h00 le jour même', () => assert.equal(calendarBlock(MON, 'midi', at('10:00')), 'cutoff_midi'));
+t('à emporter : midi ouvert jusqu\'à 10h59, bloqué à 11h00', () => {
+  assert.equal(calendarBlock(MON, 'midi', at('10:59'), 'order'), null);
+  assert.equal(calendarBlock(MON, 'midi', at('11:00'), 'order'), 'cutoff_midi');
+});
+t('10h30 : salle midi bloquée, à emporter midi ouvert', () => {
+  assert.equal(serviceStatus({ kind: 'resa', date: MON, service: 'midi', now: at('10:30') }).reason, 'cutoff_midi');
+  assert.equal(serviceStatus({ kind: 'order', date: MON, service: 'midi', now: at('10:30') }).ok, true);
+});
+t('17h30 : salle soir bloquée, à emporter soir ouvert', () => {
+  assert.equal(serviceStatus({ kind: 'resa', date: MON, service: 'soir', now: at('17:30') }).reason, 'cutoff_soir');
+  assert.equal(serviceStatus({ kind: 'order', date: MON, service: 'soir', now: at('17:30') }).ok, true);
+});
+t('à emporter : soir ouvert à 17h59, bloqué à 18h00', () => {
+  assert.equal(calendarBlock(MON, 'soir', at('17:59'), 'order'), null);
+  assert.equal(calendarBlock(MON, 'soir', at('18:00'), 'order'), 'cutoff_soir');
+});
 t('soir ouvert à 15h59 le jour même', () => assert.equal(calendarBlock(MON, 'soir', at('15:59')), null));
 t('soir bloqué à 16h00 le jour même', () => assert.equal(calendarBlock(MON, 'soir', at('16:00')), 'cutoff_soir'));
 t('soir encore ouvert à 11h (midi clos)', () => assert.equal(calendarBlock(MON, 'soir', at('11:00')), null));
@@ -23,10 +39,17 @@ t('dimanche bloqué', () => {
   assert.equal(calendarBlock(SUN, 'soir', at('08:00')), 'sunday');
 });
 t('date passée bloquée', () => assert.equal(calendarBlock('2026-12-19', 'soir', at('08:00')), 'past'));
-t('commandes : mêmes cutoffs', () => {
-  assert.equal(serviceStatus({ kind: 'order', date: MON, service: 'midi', now: at('10:00') }).reason, 'cutoff_midi');
-  assert.equal(serviceStatus({ kind: 'order', date: MON, service: 'soir', now: at('16:01') }).reason, 'cutoff_soir');
-  assert.equal(serviceStatus({ kind: 'order', date: MON, service: 'soir', now: at('15:00') }).ok, true);
+t('à emporter : dimanche et passé bloqués aussi', () => {
+  assert.equal(serviceStatus({ kind: 'order', date: SUN, service: 'soir', now: at('08:00') }).reason, 'sunday');
+  assert.equal(serviceStatus({ kind: 'order', date: '2026-12-19', service: 'soir', now: at('08:00') }).reason, 'past');
+});
+t('grosse commande : jamais sur le premier créneau du service', () => {
+  const db = emptyData();
+  assert.equal(planPickup({ db, date: TUE, service: 'midi', time: '11:30', pizzas: 6 }).reason, 'too_early');
+  assert.equal(planPickup({ db, date: TUE, service: 'midi', time: '11:45', pizzas: 6 }).ok, true);
+  assert.equal(planPickup({ db, date: TUE, service: 'soir', time: '18:15', pizzas: 6 }).reason, 'too_early');
+  assert.equal(planPickup({ db, date: TUE, service: 'soir', time: '18:30', pizzas: 6 }).ok, true);
+  assert.equal(planPickup({ db, date: TUE, service: 'soir', time: '18:15', pizzas: 5 }).ok, true);
 });
 t('service marqué complet (espace pro)', () => {
   const db = emptyData();
@@ -90,7 +113,7 @@ t('plats indiens : 6 max par créneau, indépendants des pizzas', () => {
 t('grosse commande 8 pizzas → 2 créneaux consécutifs verrouillés', () => {
   const db = emptyData();
   const plan = book(db, TUE, 'soir', '19:30', 8);
-  assert.deepEqual(plan.slots.map((s) => [s.time, s.pizzas]), [['19:15', 3], ['19:30', 5]]);
+  assert.deepEqual(plan.slots.map((s) => [s.time, s.pizzas]), [['19:15', 5], ['19:30', 3]]);
   for (const t of ['19:15', '19:30']) assert.equal(planPickup({ db, date: TUE, service: 'soir', time: t, pizzas: 1 }).reason, 'full');
   // les plats indiens restent possibles, et les créneaux voisins aussi
   assert.equal(planPickup({ db, date: TUE, service: 'soir', time: '19:30', indian: 2 }).ok, true);

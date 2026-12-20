@@ -807,6 +807,11 @@ const sections = Object.values(menu);
     white-space: nowrap;
     display: inline-block;
   }
+  .prep small {
+    display: block;
+    font-weight: 600;
+    opacity: 0.8;
+  }
   .prep {
     font-size: 0.8rem;
     font-weight: 700;
@@ -981,6 +986,7 @@ const sections = Object.values(menu);
     coversFor,
     ordersFor,
     calendarBlock,
+    cutoffFor,
     uid,
     toMinutes,
     serviceSlots,
@@ -1274,8 +1280,9 @@ const sections = Object.values(menu);
     const tags = [];
     const closed = kind === 'resa' ? db.closures.resa?.[date]?.[service] : db.closures.orders?.[date]?.[service];
     if (closed) tags.push(`<span class="svc-tag">${kind === 'resa' ? 'Complet' : 'Commandes fermées'}</span>`);
-    const block = calendarBlock(date, service);
-    if (block?.startsWith('cutoff')) tags.push(`<span class="svc-tag cutoff">En ligne clos (${hm(rules.cutoff[service])})</span>`);
+    const k = kind === 'resa' ? 'resa' : 'order';
+    const block = calendarBlock(date, service, undefined, k);
+    if (block?.startsWith('cutoff')) tags.push(`<span class="svc-tag cutoff">En ligne clos (${hm(cutoffFor(k, service))})</span>`);
     if (date === p.date) {
       const h = hours.services[service];
       if (p.minutes >= toMinutes(h.open) - 60 && p.minutes < toMinutes(h.close)) tags.push('<span class="svc-tag now">En cours</span>');
@@ -1305,7 +1312,13 @@ const sections = Object.values(menu);
   function orderCard(o) {
     const alloc = orderAllocation(o);
     const c = countPortions(o.lines);
-    const prep = alloc.length > 1 ? `<div class="prep">🔥 Préparation répartie : ${alloc.map((a) => `${hm(a.time)} (${[a.pizzas && a.pizzas + '🍕', a.indian && a.indian + '🍛'].filter(Boolean).join(' ')})`).join(' → ')}</div>` : '';
+    // Heure de retrait = heure unique où TOUTE la commande est prête ; les créneaux cuisine sont indiqués à part
+    const prep =
+      alloc.length > 1
+        ? `<div class="prep" data-prep>🔥 <em>Préparation sur ${alloc.map((a) => hm(a.time)).join(' + ')}</em> <small>(${alloc
+            .map((a) => `${hm(a.time)} : ${[a.pizzas && a.pizzas + ' 🍕', a.indian && a.indian + ' 🍛'].filter(Boolean).join(' ')}`)
+            .join(' · ')})</small></div>`
+        : '';
     return `<article class="pcard" data-card="order" data-id="${o.id}" data-status="${o.status}">
       <div class="pc-top">
         <div>
@@ -1313,7 +1326,7 @@ const sections = Object.values(menu);
           <div class="pc-meta">${esc(o.phone)} <span class="src">${o.source === 'telephone' ? '📞 Tél.' : '🌐 En ligne'}</span></div>
           <div class="pc-meta">${[c.pizzas && plural(c.pizzas, 'pizza'), c.indian && plural(c.indian, 'plat indien')].filter(Boolean).join(' · ')}</div>
         </div>
-        <div class="pc-big">${esc(hm(o.time))}<small>retrait</small></div>
+        <div class="pc-big" data-pickup><small>Retrait :</small> ${esc(hm(o.time))}</div>
       </div>
       ${prep}
       <ul class="order-lines">

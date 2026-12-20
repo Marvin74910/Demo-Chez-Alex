@@ -1,0 +1,101 @@
+---
+import { faq } from '../data/siteData.mjs';
+---
+
+<section class="faq" id="faq" aria-labelledby="faq-title">
+  <div class="container narrow">
+    <h2 id="faq-title">Questions fréquentes</h2>
+    <div class="list">
+      {
+        faq.map((item, i) => (
+          <details class="qa" data-faq>
+            <summary>
+              <span>{item.q}</span>
+              <span class="ico" aria-hidden="true" />
+            </summary>
+            <p>{item.a}</p>
+          </details>
+        ))
+      }
+    </div>
+  </div>
+</section>
+
+<style>
+  .faq {
+    background: var(--cream-2);
+    padding: clamp(3rem, 6vw, 4.5rem) 0;
+  }
+  .narrow {
+    max-width: 820px;
+  }
+  h2 {
+    font-size: clamp(1.5rem, 3vw, 2rem);
+    text-align: center;
+    margin-bottom: 1.5rem;
+  }
+  .list {
+    display: grid;
+    gap: 0.6rem;
+  }
+  .qa {
+    background: var(--paper);
+    border: 1px solid var(--line);
+    border-radius: 14px;
+    transition: box-shadow 0.2s;
+  }
+  .qa[open] {
+    box-shadow: var(--shadow);
+  }
+  summary {
+    list-style: none;
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 1rem;
+    padding: 1rem 1.2rem;
+    font-weight: 650;
+    min-height: 48px;
+  }
+  summary::-webkit-details-marker {
+    display: none;
+  }
+  .ico {
+    flex: 0 0 auto;
+    width: 26px;
+    height: 26px;
+    border-radius: 50%;
+    background: var(--charcoal);
+    position: relative;
+    transition: transform 0.3s var(--ease), background 0.3s;
+  }
+  .ico::before,
+  .ico::after {
+    content: '';
+    position: absolute;
+    left: 50%;
+    top: 50%;
+    width: 10px;
+    height: 2px;
+    background: #fff;
+    transform: translate(-50%, -50%);
+  }
+  .ico::after {
+    transform: translate(-50%, -50%) rotate(90deg);
+    transition: transform 0.3s var(--ease);
+  }
+  .qa[open] .ico {
+    background: var(--tomato);
+    transform: rotate(180deg);
+  }
+  .qa[open] .ico::after {
+    transform: translate(-50%, -50%) rotate(0deg);
+  }
+  .qa p {
+    margin: 0;
+    padding: 0 1.2rem 1.1rem;
+    color: var(--muted);
+    animation: pop 0.3s var(--ease);
+  }
+</style>

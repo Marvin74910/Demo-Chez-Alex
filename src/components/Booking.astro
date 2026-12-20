@@ -1,5 +1,5 @@
 ---
-import { menu, restaurant, rules, eggSupplement, texts } from '../data/siteData.mjs';
+import { menu, restaurant, rules, eggSupplement, texts, hh } from '../data/siteData.mjs';
 import { formatPrice } from '../lib/booking.mjs';
 const coverOptions = Array.from({ length: rules.maxCoversOnline }, (_, i) => i + 1);
 const PhoneIcon = '<svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M6.6 10.8a15.1 15.1 0 0 0 6.6 6.6l2.2-2.2c.3-.3.7-.4 1-.2 1.1.4 2.3.6 3.6.6.6 0 1 .4 1 1V20c0 .6-.4 1-1 1A17 17 0 0 1 3 4c0-.6.4-1 1-1h3.5c.6 0 1 .4 1 1 0 1.3.2 2.5.6 3.6.1.3 0 .7-.2 1z"/></svg>';
@@ -11,8 +11,8 @@ const PhoneIcon = '<svg width="18" height="18" viewBox="0 0 24 24" fill="current
       <span class="kicker">En ligne, en 1 minute</span>
       <h2 id="booking-title">Réserver ou commander</h2>
       <p>
-        Confirmation immédiate. En ligne jusqu'à <strong>10h00</strong> pour le midi et <strong>16h00</strong> pour le soir le jour même.
-        Au-delà, appelez-nous au <a href={restaurant.phoneHref}><strong>{restaurant.phone}</strong></a>.
+        Confirmation immédiate, sur place à Châtillon-en-Michaille ou à emporter. Passé l'heure limite du jour, appelez-nous au
+        <a href={restaurant.phoneHref}><strong>{restaurant.phone}</strong></a>.
       </p>
     </div>
 
@@ -29,6 +29,10 @@ const PhoneIcon = '<svg width="18" height="18" viewBox="0 0 24 24" fill="current
 
     <!-- ============================ RÉSERVATION ============================ -->
     <div class="book-panel" id="bpanel-resa" role="tabpanel" aria-labelledby="btab-resa" data-book-panel="resa">
+      <p class="cutoff-info" data-cutoff-info="resa">
+        🕙 <strong>Réservation en ligne le jour même</strong> : jusqu'à <strong>{hh(rules.cutoff.resa.midi)}</strong> pour le midi et
+        <strong>{hh(rules.cutoff.resa.soir)}</strong> pour le soir. Dates suivantes : 24h/24.
+      </p>
       <form class="book-form resa-form" data-form="resa" novalidate>
         <div class="col">
           <fieldset class="step">
@@ -81,6 +85,10 @@ const PhoneIcon = '<svg width="18" height="18" viewBox="0 0 24 24" fill="current
 
     <!-- ============================ À EMPORTER ============================ -->
     <div class="book-panel" id="bpanel-order" role="tabpanel" aria-labelledby="btab-order" data-book-panel="order" hidden>
+      <p class="cutoff-info" data-cutoff-info="order">
+        🕚 <strong>Commande à emporter le jour même</strong> : jusqu'à <strong>{hh(rules.cutoff.order.midi)}</strong> pour le midi et
+        <strong>{hh(rules.cutoff.order.soir)}</strong> pour le soir. Dates suivantes : 24h/24.
+      </p>
       <form class="book-form order-form" data-form="order" novalidate>
         <div class="picker">
           <div class="picker-tabs" role="tablist" aria-label="Choisir les plats">
@@ -228,6 +236,14 @@ const PhoneIcon = '<svg width="18" height="18" viewBox="0 0 24 24" fill="current
       opacity: 0;
       transform: translateY(12px);
     }
+  }
+  .cutoff-info {
+    margin: 0 0 1.2rem;
+    padding: 0.7rem 1rem;
+    border-radius: 12px;
+    background: #fbf5ea;
+    border: 1px solid var(--line);
+    font-size: 0.92rem;
   }
   .book-form {
     display: grid;
@@ -768,6 +784,7 @@ const PhoneIcon = '<svg width="18" height="18" viewBox="0 0 24 24" fill="current
     store,
     serviceStatus,
     calendarBlock,
+    cutoffFor,
     bookableDates,
     availableSlots,
     planPickup,
@@ -782,7 +799,9 @@ const PhoneIcon = '<svg width="18" height="18" viewBox="0 0 24 24" fill="current
   import { rules, hours, texts, restaurant } from '../data/siteData.mjs';
 
   const SERVICES = ['midi', 'soir'];
-  const reasonText = (r) => texts.blocked[r] || texts.blocked.full;
+  // Message de blocage propre à l'onglet (heures limites différentes salle / à emporter)
+  const reasonText = (r, kind = 'resa') =>
+    r?.startsWith('cutoff_') ? texts.blocked.cutoff[kind === 'order' ? 'order' : 'resa'][r.slice(7)] : texts.blocked[r] || texts.blocked.full;
   const phoneOk = (v) => {
     const d = v.replace(/[^\d+]/g, '').replace(/^\+33/, '0').replace(/^0033/, '0');
     return /^0\d{9}$/.test(d);
@@ -859,7 +878,7 @@ const PhoneIcon = '<svg width="18" height="18" viewBox="0 0 24 24" fill="current
         const stLabel = st.ok
           ? 'Disponible'
           : st.reason?.startsWith('cutoff')
-            ? `Clos depuis ${rules.cutoff[s].replace(':', 'h')}`
+            ? `Clos depuis ${cutoffFor(kind, s).replace(':', 'h')}`
             : st.reason === 'sunday'
               ? 'Fermé'
               : st.reason === 'closed'
@@ -878,7 +897,7 @@ const PhoneIcon = '<svg width="18" height="18" viewBox="0 0 24 24" fill="current
       const blocked = !st || !st.ok;
       if (st && !st.ok) {
         const node = document.getElementById('tpl-blocked').content.cloneNode(true);
-        let msg = reasonText(st.reason);
+        let msg = reasonText(st.reason, kind);
         if (st.reason === 'capacity') msg += ` (${st.remaining} place${st.remaining > 1 ? 's' : ''} restante${st.remaining > 1 ? 's' : ''})`;
         node.querySelector('[data-reason]').textContent = msg;
         blockedEl.appendChild(node);
@@ -903,7 +922,7 @@ const PhoneIcon = '<svg width="18" height="18" viewBox="0 0 24 24" fill="current
     function init() {
       renderDates();
       const dates = bookableDates();
-      const first = dates.find((d) => SERVICES.some((s) => statusOf(d, s).ok)) || dates.find((d) => !calendarBlock(d, 'midi') || !calendarBlock(d, 'soir')) || dates[0];
+      const first = dates.find((d) => SERVICES.some((s) => statusOf(d, s).ok)) || dates.find((d) => !calendarBlock(d, 'midi', undefined, kind) || !calendarBlock(d, 'soir', undefined, kind)) || dates[0];
       selectDate(state.date && dates.includes(state.date) ? state.date : first);
       // Défilement horizontal uniquement (ne jamais faire défiler la page au chargement)
       const chip = datesEl.querySelector('[aria-checked=true]');
@@ -1031,6 +1050,15 @@ const PhoneIcon = '<svg width="18" height="18" viewBox="0 0 24 24" fill="current
   const slotMsg = orderForm.querySelector('[data-slot-msg]');
   const orderSubmit = orderForm.querySelector('[data-submit]');
   const cartPortions = () => countPortions(buildOrderLines(cart).lines);
+  /** « Vos 8 pizzas seront prêtes ensemble à 19h30 » : l'heure choisie est celle où TOUT est prêt. */
+  function readyText({ pizzas, indian }, slot) {
+    const parts = [pizzas && `${pizzas} pizza${pizzas > 1 ? 's' : ''}`, indian && `${indian} plat${indian > 1 ? 's' : ''} indien${indian > 1 ? 's' : ''}`].filter(Boolean);
+    const n = pizzas + indian;
+    const fem = !indian; // « prêtes » si uniquement des pizzas
+    const t = slot.replace(':', 'h');
+    if (n === 1) return `Votre ${parts[0].replace(/^1 /, '')} sera prêt${fem ? 'e' : ''} à ${t}.`;
+    return `Vos ${parts.join(' et ')} seront prêt${fem ? 'es' : 's'} ensemble à ${t}.`;
+  }
 
   function callAlert(text) {
     const node = document.getElementById('tpl-blocked').content.cloneNode(true);
@@ -1059,11 +1087,11 @@ const PhoneIcon = '<svg width="18" height="18" viewBox="0 0 24 24" fill="current
       slotsEl.value = okTimes.includes(prev) ? prev : okTimes[0] || '';
       slotField.hidden = !slots.length;
       slotOk = okTimes.length > 0;
-      if (!slotOk) callAlert(slots.length ? texts.blocked.noSlot : texts.blocked[`cutoff_${s.service}`]);
+      if (!slotOk) callAlert(slots.length ? texts.blocked.noSlot : texts.blocked.cutoff.order[s.service]);
       const span = Math.max(Math.ceil(pizzas / rules.maxPizzasPerSlot), Math.ceil(indian / rules.maxIndianDishesPerSlot));
       orderForm.querySelector('[data-slot-hint]').textContent =
         span > 1
-          ? `Grosse commande : préparation répartie sur ${span} créneaux consécutifs de ${rules.slotDurationMinutes} min avant votre retrait.`
+          ? `Grosse commande : tout sera prêt ensemble à l'heure choisie (préparation sur ${span} créneaux de ${rules.slotDurationMinutes} min juste avant).`
           : `Créneaux de ${rules.slotDurationMinutes} min · ${rules.maxPizzasPerSlot} pizzas et ${rules.maxIndianDishesPerSlot} plats indiens max par créneau (four & cuisine).`;
     } else {
       slotsEl.innerHTML = '';
@@ -1132,7 +1160,7 @@ const PhoneIcon = '<svg width="18" height="18" viewBox="0 0 24 24" fill="current
     const st = orderPlanner.statusOf(date, service);
     if (!st.ok) {
       orderPlanner.refresh();
-      return showError(orderForm, reasonText(st.reason));
+      return showError(orderForm, reasonText(st.reason, 'order'));
     }
     const { lines, total } = buildOrderLines(cart);
     if (!lines.length) return showError(orderForm, 'Votre commande est vide : ajoutez au moins un plat.');
@@ -1177,6 +1205,7 @@ const PhoneIcon = '<svg width="18" height="18" viewBox="0 0 24 24" fill="current
           ${lines.map((l) => `${l.qty} × ${esc(l.name)}${l.egg ? ' (+ œuf)' : ''} — ${formatPrice(l.total)}`).join('<br/>')}
           <hr/>
           <strong>Total : ${formatPrice(total)}</strong><br/>
+          <span data-ready>${esc(readyText(portions, slot))}</span><br/>
           Retrait ${esc(formatDayLong(date))} à <strong>${slot.replace(':', 'h')}</strong><br/>
           ${esc(restaurant.address.full)}
         </div>

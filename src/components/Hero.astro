@@ -1,5 +1,5 @@
 ---
-import { restaurant, texts, images } from '../data/siteData.mjs';
+import { restaurant, texts, images, seo } from '../data/siteData.mjs';
 ---
 
 <section class="hero" aria-labelledby="hero-title">
@@ -16,7 +16,8 @@ import { restaurant, texts, images } from '../data/siteData.mjs';
     </p>
     <h1 id="hero-title">
       <span class="name">{restaurant.name}</span>
-      <span class="sub">{restaurant.subtitle}</span>
+      <span class="sub">{seo.h1Sub}</span>
+      <span class="local">{seo.h1Local}</span>
     </h1>
     <p class="slogan">« {restaurant.slogan} »</p>
     <p class="lead">{texts.heroLead}</p>
@@ -139,6 +140,12 @@ import { restaurant, texts, images } from '../data/siteData.mjs';
     letter-spacing: 0.08em;
     text-transform: uppercase;
     color: var(--saffron);
+  }
+  .local {
+    font-family: var(--font-sans);
+    font-size: clamp(0.9rem, 2vw, 1.05rem);
+    font-weight: 500;
+    color: rgba(255, 255, 255, 0.82);
   }
   .slogan {
     font-family: var(--font-display);

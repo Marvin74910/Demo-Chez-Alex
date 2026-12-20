@@ -68,17 +68,49 @@ async function run(browser, profile) {
   await step(`[${P}] accueil : contenu, JSON-LD, pas d'erreur, pas de débordement`, async () => {
     const { ctx, page, errors } = await newPage(browser, profile, at('09:00'));
     await page.goto(BASE + '/');
+    expect((await page.evaluate(() => window.scrollY)) === 0, 'la page ne doit pas défiler au chargement');
     expect((await page.textContent('h1')).includes('CHEZ ALEX'), 'h1 manquant');
     expect(await page.isVisible('text=Saveurs Authentiques, Sourires Garantis'), 'slogan absent');
     expect(await page.locator('a[href="tel:+33458280305"]').count() >= 3, 'liens tel manquants');
-    const ld = JSON.parse(await page.textContent('script[type="application/ld+json"]'));
-    expect(ld['@type'] === 'Restaurant', 'JSON-LD type');
+    const graph = JSON.parse(await page.textContent('script[type="application/ld+json"]'))['@graph'];
+    const ld = graph.find((x) => x['@type'] === 'Restaurant');
+    expect(!!ld, 'JSON-LD Restaurant');
     expect(['Pizza', 'Italian', 'Indian'].every((c) => ld.servesCuisine.includes(c)), 'servesCuisine');
     expect(ld.address.postalCode === '01200' && /Valserhône/.test(ld.address.addressLocality), 'adresse JSON-LD');
     expect(ld.openingHoursSpecification.length === 2, 'horaires JSON-LD');
+    const areas = ld.areaServed.map((a) => a.name);
+    for (const a of ['Châtillon-en-Michaille', 'Valserhône', 'Bellegarde-sur-Valserine', 'Lancrans', 'Éloise', 'Ain (01)'])
+      expect(areas.includes(a), 'areaServed ' + a);
+    // SEO local : title, description, h1
+    const title = await page.title();
+    expect(/Pizzeria & Restaurant Indien à Valserhône/.test(title) && /Châtillon-en-Michaille/.test(title) && /Bellegarde-sur-Valserine/.test(title), 'title : ' + title);
+    const desc = await page.getAttribute('meta[name="description"]', 'content');
+    expect(/Halal/.test(desc) && /Valserhône/.test(desc) && /emporter/.test(desc) && desc.length <= 170, 'description : ' + desc);
+    const h1 = await page.textContent('h1');
+    expect(/Pizzeria & Restaurant Indien à Valserhône/.test(h1) && /Bellegarde-sur-Valserine/.test(h1), 'h1 : ' + h1);
+    expect((await page.locator('h1').count()) === 1, 'un seul h1');
+    const body = await page.textContent('body');
+    for (const w of ['Lancrans', 'Éloise', 'Ain (01)', 'Annecy', 'secteur Bellegarde-sur-Valserine']) expect(body.includes(w), 'mention locale ' + w);
+    // FAQ : accordéon + JSON-LD FAQPage valide et identique au texte visible
+    const faqLd = graph.find((x) => x['@type'] === 'FAQPage');
+    expect(faqLd && faqLd.mainEntity.length === 5, 'FAQPage : 5 questions');
+    for (const q of faqLd.mainEntity) {
+      expect(q['@type'] === 'Question' && q.name && q.acceptedAnswer?.['@type'] === 'Answer' && q.acceptedAnswer.text, 'Question valide');
+    }
+    const visibleQ = await page.locator('[data-faq] summary').allTextContents();
+    expect(JSON.stringify(visibleQ.map((x) => x.trim())) === JSON.stringify(faqLd.mainEntity.map((q) => q.name)), 'questions visibles = JSON-LD');
+    expect(/11h00.*18h00/.test(faqLd.mainEntity[1].acceptedAnswer.text), 'FAQ à emporter 11h/18h');
+    expect(/10h00.*16h00/.test(faqLd.mainEntity[2].acceptedAnswer.text), 'FAQ réservation 10h/16h');
+    const first = page.locator('[data-faq]').first();
+    expect(!(await first.locator('p').isVisible()), 'réponse repliée');
+    await first.locator('summary').click();
+    expect(await first.locator('p').isVisible(), 'réponse dépliée');
+    expect((await first.locator('p').textContent()).includes('Halal'), 'réponse Halal');
+    expect(await page.evaluate(() => document.querySelector('#faq').nextElementSibling === null && document.querySelector('#faq').parentElement.nextElementSibling.tagName === 'FOOTER'), 'FAQ juste avant le pied de page');
+    await page.locator('#faq').screenshot({ path: `${SHOTS}/${P}-faq.png` });
     const overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
     expect(overflow <= 1, `débordement horizontal ${overflow}px`);
-    expect((await page.evaluate(() => window.scrollY)) === 0, 'la page ne doit pas défiler au chargement');
+    await page.evaluate(() => window.scrollTo(0, 0));
     await page.waitForTimeout(1200);
     await page.screenshot({ path: `${SHOTS}/${P}-hero.png` });
     // Toutes les sections visibles en pleine page
@@ -106,45 +138,76 @@ async function run(browser, profile) {
 
   // ---------------------------------------------------------------- Cutoffs
   const svc = (page, form, s) => page.locator(`[data-form="${form}"] .svc[data-service="${s}"]`);
+  // Heures limites distinctes : salle 10h00 / 16h00, à emporter 11h00 / 18h00
+  const CUT = { resa: { midi: '10:00', soir: '16:00' }, order: { midi: '11:00', soir: '18:00' } };
+  const minus1 = (t) => {
+    const [h, m] = t.split(':').map(Number);
+    const x = h * 60 + m - 1;
+    return `${String(Math.floor(x / 60)).padStart(2, '0')}:${String(x % 60).padStart(2, '0')}`;
+  };
+  const openForm = async (page, form) => {
+    await page.goto(BASE + '/');
+    if (form === 'order') await page.click('[data-book-tab="order"]');
+  };
   for (const form of ['resa', 'order']) {
-    const label = form === 'resa' ? 'réservation' : 'commande';
-    await step(`[${P}] ${label} : 09h59 → midi & soir ouverts le jour même`, async () => {
-      const { ctx, page } = await newPage(browser, profile, at('09:59'));
-      await page.goto(BASE + '/');
-      if (form === 'order') await page.click('[data-book-tab="order"]');
+    const label = form === 'resa' ? 'réservation salle' : 'à emporter';
+    const c = CUT[form];
+    await step(`[${P}] ${label} : ${minus1(c.midi)} → midi & soir ouverts le jour même`, async () => {
+      const { ctx, page } = await newPage(browser, profile, at(minus1(c.midi)));
+      await openForm(page, form);
       await page.click(`[data-form="${form}"] .date[data-date="${MON}"]`);
       expect((await svc(page, form, 'midi').getAttribute('data-ok')) === 'true', 'midi doit être ouvert');
       expect((await svc(page, form, 'soir').getAttribute('data-ok')) === 'true', 'soir doit être ouvert');
+      expect((await page.textContent(`[data-cutoff-info="${form}"]`)).includes(c.midi.replace(':', 'h')), 'heure limite affichée dans l\'onglet');
       await ctx.close();
     });
-    await step(`[${P}] ${label} : 10h00 → midi bloqué (message + appel), soir ouvert`, async () => {
-      const { ctx, page } = await newPage(browser, profile, at('10:00'));
-      await page.goto(BASE + '/');
-      if (form === 'order') await page.click('[data-book-tab="order"]');
+    await step(`[${P}] ${label} : ${c.midi} → midi bloqué (message + appel), soir ouvert`, async () => {
+      const { ctx, page } = await newPage(browser, profile, at(c.midi));
+      await openForm(page, form);
       await page.click(`[data-form="${form}"] .date[data-date="${MON}"]`);
       expect((await svc(page, form, 'midi').getAttribute('data-ok')) === 'false', 'midi doit être bloqué');
       expect((await svc(page, form, 'soir').getAttribute('data-ok')) === 'true', 'soir doit être ouvert');
       await svc(page, form, 'midi').click();
       const alert = page.locator(`[data-form="${form}"] [data-blocked-msg]`);
       expect(await alert.isVisible(), 'message de blocage');
-      expect((await alert.textContent()).includes('10h00'), 'mention 10h00');
+      expect((await alert.textContent()).includes(c.midi.replace(':', 'h')), `mention ${c.midi}`);
       expect((await alert.locator('a[href="tel:+33458280305"]').count()) === 1, "bouton d'appel");
       expect(await page.locator(`[data-form="${form}"] [data-submit]`).isDisabled(), 'bouton de validation désactivé');
       if (form === 'resa') await page.locator('#reserver').screenshot({ path: `${SHOTS}/${P}-cutoff-midi.png` });
       await ctx.close();
     });
-    await step(`[${P}] ${label} : 16h00 → soir bloqué aussi, lendemain ouvert`, async () => {
-      const { ctx, page } = await newPage(browser, profile, at('16:00'));
-      await page.goto(BASE + '/');
-      if (form === 'order') await page.click('[data-book-tab="order"]');
+    await step(`[${P}] ${label} : ${minus1(c.soir)} soir ouvert, ${c.soir} soir bloqué, lendemain ouvert`, async () => {
+      let { ctx, page } = await newPage(browser, profile, at(minus1(c.soir)));
+      await openForm(page, form);
+      await page.click(`[data-form="${form}"] .date[data-date="${MON}"]`);
+      expect((await svc(page, form, 'soir').getAttribute('data-ok')) === 'true', 'soir ouvert juste avant');
+      await ctx.close();
+      ({ ctx, page } = await newPage(browser, profile, at(c.soir)));
+      await openForm(page, form);
       const chip = page.locator(`[data-form="${form}"] .date[data-date="${MON}"]`);
       expect((await chip.getAttribute('data-state')) === 'blocked', 'jour même bloqué');
       await chip.click();
       expect((await svc(page, form, 'soir').getAttribute('data-ok')) === 'false', 'soir bloqué');
       await svc(page, form, 'soir').click();
-      expect((await page.locator(`[data-form="${form}"] [data-blocked-msg]`).textContent()).includes('16h00'), 'mention 16h00');
+      expect((await page.locator(`[data-form="${form}"] [data-blocked-msg]`).textContent()).includes(c.soir.replace(':', 'h')), `mention ${c.soir}`);
       await page.click(`[data-form="${form}"] .date[data-date="${TUE}"]`);
       expect((await svc(page, form, 'midi').getAttribute('data-ok')) === 'true', 'lendemain midi ouvert');
+      await ctx.close();
+    });
+  }
+  for (const [time, service, cutResa, cutOrder] of [['10:30', 'midi', '10h00', '11h00'], ['17:30', 'soir', '16h00', '18h00']]) {
+    await step(`[${P}] ${time} : salle ${service} bloquée (${cutResa}) mais à emporter ${service} ouvert (jusqu'à ${cutOrder})`, async () => {
+      const { ctx, page } = await newPage(browser, profile, at(time));
+      await page.goto(BASE + '/');
+      await page.click(`[data-form="resa"] .date[data-date="${MON}"]`);
+      expect((await svc(page, 'resa', service).getAttribute('data-ok')) === 'false', 'salle bloquée');
+      expect((await svc(page, 'resa', service).textContent()).includes(cutResa), 'libellé ' + cutResa);
+      await page.click('[data-book-tab="order"]');
+      await page.click(`[data-form="order"] .date[data-date="${MON}"]`);
+      expect((await svc(page, 'order', service).getAttribute('data-ok')) === 'true', 'à emporter ouvert');
+      await svc(page, 'order', service).click();
+      await page.locator(`[data-form="order"] [data-item="p-marguerite"] [data-inc]`).click();
+      expect((await page.locator('[data-form="order"] [data-slots] option:not([disabled])').count()) > 0, 'créneaux de retrait proposés');
       await ctx.close();
     });
   }
@@ -419,11 +482,17 @@ async function run(browser, profile) {
     await pickService(f, THU, 'soir');
     expect((await f.locator('[data-slot-hint]').textContent()).includes('2 créneaux'), 'mention 2 créneaux');
     expect(await f.locator('[data-slots] option[value="18:15"]').isDisabled(), '18h15 impossible (pas de créneau avant)');
+    expect(!(await f.locator('[data-slots] option[value="18:30"]').isDisabled()), '18h30 = premier retrait possible');
+    await pickService(f, THU, 'midi');
+    expect(await f.locator('[data-slots] option[value="11:30"]').isDisabled(), '11h30 impossible pour > 5 pizzas');
+    expect(!(await f.locator('[data-slots] option[value="11:45"]').isDisabled()), '11h45 = premier retrait possible');
+    await pickService(f, THU, 'soir');
     await f.locator('[data-slots]').selectOption('19:30');
     await f.locator('#order-name').fill('Grosse Commande');
     await f.locator('#order-phone').fill('0611111111');
     await f.locator('[data-submit]').click();
     await page.locator('[data-confirmation="order"]').waitFor();
+    expect((await page.textContent('[data-confirmation="order"] [data-ready]')) === 'Vos 8 pizzas seront prêtes ensemble à 19h30.', 'message prêtes ensemble');
     // Nouvelle commande d'une seule pizza
     await page.click('[data-confirmation="order"] [data-again]');
     await addQty(f, 'p-marguerite', 1);
@@ -446,10 +515,12 @@ async function run(browser, profile) {
     const block = page.locator(`[data-block="orders-${THU}-soir"]`);
     expect((await block.locator('[data-slot="19:15"]').getAttribute('data-full-p')) === 'true', '19h15 plein côté pro');
     expect((await block.locator('[data-slot="19:30"]').getAttribute('data-full-p')) === 'true', '19h30 plein côté pro');
-    expect((await block.locator('[data-slot="19:30"]').getAttribute('data-p')) === '5', '19h30 : 5/5');
-    expect((await block.locator('[data-slot="19:15"]').getAttribute('data-p')) === '3', '19h15 : 3 pizzas (verrouillé)');
+    expect((await block.locator('[data-slot="19:15"]').getAttribute('data-p')) === '5', '19h15 : 5/5');
+    expect((await block.locator('[data-slot="19:30"]').getAttribute('data-p')) === '3', '19h30 : 3/5 (verrouillé)');
     expect((await block.locator('[data-slot="19:45"]').getAttribute('data-full-p')) === 'false', '19h45 libre');
-    expect((await block.locator('[data-card="order"]', { hasText: 'Grosse Commande' }).locator('.prep').textContent()).includes('19h15'), 'répartition affichée');
+    const gc = block.locator('[data-card="order"]', { hasText: 'Grosse Commande' });
+    expect((await gc.locator('[data-pickup]').textContent()).replace(/\s+/g, ' ').trim() === 'Retrait : 19h30', 'Retrait : 19h30');
+    expect((await gc.locator('[data-prep]').textContent()).includes('Préparation sur 19h15 + 19h30'), 'Préparation sur 19h15 + 19h30');
     await block.screenshot({ path: `${SHOTS}/${P}-pro-slots.png` });
     expect(errors.length === 0, 'erreurs JS : ' + errors.join(' | '));
     await ctx.close();
@@ -490,7 +561,8 @@ async function run(browser, profile) {
     const block = () => page.locator(`[data-block="orders-${THU}-soir"]`);
     expect((await block().locator('[data-card="order"]', { hasText: 'Mairie' }).count()) === 1, 'commande téléphonique ajoutée');
     expect((await block().locator('[data-slot="20:15"]').getAttribute('data-full-p')) === 'true', '20h15 décompté');
-    expect((await block().locator('[data-slot="20:30"]').getAttribute('data-p')) === '5', '20h30 : 5/5');
+    expect((await block().locator('[data-slot="20:15"]').getAttribute('data-p')) === '5', '20h15 : 5/5');
+    expect((await block().locator('[data-slot="20:30"]').getAttribute('data-p')) === '3', '20h30 : 3/5');
     // Blocage manuel du créneau de 21h00
     await block().locator('[data-toggle-slot$="|21:00"]').click();
     expect((await block().locator('[data-slot="21:00"]').getAttribute('data-blocked')) === 'true', '21h00 bloqué');
@@ -498,7 +570,7 @@ async function run(browser, profile) {
     await page.waitForSelector('[data-app]:not([hidden])');
     await page.click('[data-ptab="orders"]');
     expect((await block().locator('[data-slot="21:00"]').getAttribute('data-blocked')) === 'true', '21h00 toujours bloqué après reload');
-    expect((await block().locator('[data-slot="20:30"]').getAttribute('data-p')) === '5', 'charge 20h30 conservée après reload');
+    expect((await block().locator('[data-slot="20:30"]').getAttribute('data-p')) === '3', 'charge 20h30 conservée après reload');
     expect((await block().locator('[data-slot="20:15"]').getAttribute('data-full-p')) === 'true', '20h15 conservé après reload');
     expect((await block().locator('[data-card="order"]', { hasText: 'Mairie' }).count()) === 1, 'commande conservée après reload');
     // Effet immédiat sur le site public

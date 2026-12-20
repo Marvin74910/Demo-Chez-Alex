@@ -1,5 +1,5 @@
 ---
-import { restaurant, hours, services } from '../data/siteData.mjs';
+import { restaurant, hours, services, seo } from '../data/siteData.mjs';
 const mapSrc = `https://www.openstreetmap.org/export/embed.html?bbox=${restaurant.geo.lng - 0.008}%2C${restaurant.geo.lat - 0.004}%2C${restaurant.geo.lng + 0.008}%2C${restaurant.geo.lat + 0.004}&layer=mapnik&marker=${restaurant.geo.lat}%2C${restaurant.geo.lng}`;
 ---
 
@@ -8,7 +8,7 @@ const mapSrc = `https://www.openstreetmap.org/export/embed.html?bbox=${restauran
     <div class="section-head reveal">
       <span class="kicker">Infos pratiques</span>
       <h2 id="infos-title">Nous trouver</h2>
-      <p>Au cœur de Châtillon-en-Michaille, à Valserhône. Parking gratuit à proximité.</p>
+      <p>{seo.infosLead}</p>
     </div>
     <div class="grid">
       <div class="info-cards">
@@ -17,7 +17,8 @@ const mapSrc = `https://www.openstreetmap.org/export/embed.html?bbox=${restauran
           <address>
             {restaurant.address.street}<br />
             {restaurant.address.locality}<br />
-            {restaurant.address.postalCode} {restaurant.address.city}
+            {restaurant.address.postalCode} {restaurant.address.city}<br />
+            <small>Secteur Bellegarde-sur-Valserine · Ain (01)</small>
           </address>
           <a class="btn btn-ghost btn-sm" href={restaurant.mapsUrl} target="_blank" rel="noopener">Itinéraire →</a>
         </div>

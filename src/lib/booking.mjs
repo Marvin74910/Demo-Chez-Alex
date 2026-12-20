@@ -69,12 +69,15 @@ export const formatPrice = (n) =>
 // ---------------------------------------------------------------------------
 // Règles de disponibilité
 // ---------------------------------------------------------------------------
+/** Heure limite du jour même : salle ("resa") et à emporter ("order") ont chacune la leur. */
+export const cutoffFor = (kind, service) => rules.cutoff[kind === 'order' ? 'order' : 'resa'][service];
+
 /** Raison de blocage indépendante des données (passé, dimanche, cutoff). */
-export function calendarBlock(date, service, now = new Date()) {
+export function calendarBlock(date, service, now = new Date(), kind = 'resa') {
   const p = parisNow(now);
   if (date < p.date) return 'past';
   if (isClosedDay(date)) return 'sunday';
-  if (date === p.date && p.minutes >= toMinutes(rules.cutoff[service])) return `cutoff_${service}`;
+  if (date === p.date && p.minutes >= toMinutes(cutoffFor(kind, service))) return `cutoff_${service}`;
   return null;
 }
 
@@ -83,7 +86,7 @@ export function calendarBlock(date, service, now = new Date()) {
  * Retourne { ok: boolean, reason: string|null, remaining?: number }
  */
 export function serviceStatus({ kind, date, service, now = new Date(), data, covers = 0 }) {
-  const block = calendarBlock(date, service, now);
+  const block = calendarBlock(date, service, now, kind);
   if (block) return { ok: false, reason: block };
   const db = data || emptyData();
   const closures = kind === 'order' ? db.closures.orders : db.closures.resa;
@@ -176,7 +179,9 @@ export function slotFree(L, cat) {
  * Calcule si un retrait à `time` est possible pour { pizzas, indian } et comment répartir la charge.
  * - Commande standard (≤ capacité d'un créneau) : tout sur le créneau T.
  * - Grosse commande : ceil(n / capacité) créneaux consécutifs se terminant à T, capacité cumulée
- *   suffisante ; la charge est répartie (T en priorité) et ces créneaux sont verrouillés.
+ *   suffisante ; la charge remplit les premiers créneaux du bloc, le solde sur T (ex. 8 pizzas
+ *   pour 19h30 → 19h15 : 5, 19h30 : 3) et ces créneaux sont verrouillés.
+ *   T reste l'heure unique à laquelle toute la commande est prête.
  * Retourne { ok, reason, slots: [{ time, pizzas, indian, lock }] }.
  */
 export function planPickup({ db, date, service, time, pizzas = 0, indian = 0, load }) {
@@ -193,7 +198,7 @@ export function planPickup({ db, date, service, time, pizzas = 0, indian = 0, lo
     if (!n) continue;
     const span = Math.ceil(n / SLOT_CAP[cat]);
     if (idx - span + 1 < 0) return { ok: false, reason: 'too_early' };
-    const window = all.slice(idx - span + 1, idx + 1).reverse(); // T, T-15, …
+    const window = all.slice(idx - span + 1, idx + 1); // …, T-15, T (T = heure où TOUT est prêt)
     const total = window.reduce((s, t) => s + slotFree(load[t], cat), 0);
     if (span === 1 ? slotFree(load[time], cat) < n : total < n) return { ok: false, reason: 'full' };
     let rest = n;
@@ -217,7 +222,7 @@ export function forcePlan({ service, time, pizzas = 0, indian = 0 }) {
   for (const cat of CATS) {
     let rest = qty[cat];
     const span = Math.max(1, Math.ceil(rest / SLOT_CAP[cat]));
-    const window = all.slice(Math.max(0, idx - span + 1), idx + 1).reverse();
+    const window = all.slice(Math.max(0, idx - span + 1), idx + 1);
     window.forEach((t, i) => {
       const take = i === window.length - 1 ? rest : Math.min(rest, SLOT_CAP[cat]);
       alloc[t] ||= { time: t, pizzas: 0, indian: 0, lock: {} };

@@ -7,10 +7,10 @@ import Menu from '../components/Menu.astro';
 import Booking from '../components/Booking.astro';
 import Infos from '../components/Infos.astro';
 import Footer from '../components/Footer.astro';
-import { restaurant, hours, menu, siteUrl, images, services } from '../data/siteData.mjs';
+import Faq from '../components/Faq.astro';
+import { restaurant, hours, menu, siteUrl, images, services, seo, faq } from '../data/siteData.mjs';
 
-const jsonLd = {
-  '@context': 'https://schema.org',
+const restaurantLd = {
   '@type': 'Restaurant',
   '@id': `${siteUrl}/#restaurant`,
   name: restaurant.name,
@@ -35,7 +35,7 @@ const jsonLd = {
   },
   geo: { '@type': 'GeoCoordinates', latitude: restaurant.geo.lat, longitude: restaurant.geo.lng },
   hasMap: restaurant.mapsUrl,
-  areaServed: ['Valserhône', 'Châtillon-en-Michaille', 'Bellegarde-sur-Valserine', 'Lancrans'],
+  areaServed: seo.areaServed.map((a) => ({ '@type': a.type, name: a.name })),
   openingHoursSpecification: Object.values(hours.services).map((s) => ({
     '@type': 'OpeningHoursSpecification',
     dayOfWeek: hours.schemaDays.map((d) => `https://schema.org/${d}`),
@@ -71,9 +71,22 @@ const jsonLd = {
     ),
   },
 };
+
+// FAQ (mêmes textes que la section visible)
+const faqLd = {
+  '@type': 'FAQPage',
+  '@id': `${siteUrl}/#faq`,
+  mainEntity: faq.map((item) => ({
+    '@type': 'Question',
+    name: item.q,
+    acceptedAnswer: { '@type': 'Answer', text: item.a },
+  })),
+};
+
+const jsonLd = { '@context': 'https://schema.org', '@graph': [restaurantLd, faqLd] };
 ---
 
-<Base title="CHEZ ALEX — Pizzeria & Spécialité Indienne Halal à Valserhône (Châtillon-en-Michaille)" jsonLd={jsonLd}>
+<Base title={seo.title} description={restaurant.description} jsonLd={jsonLd}>
   <Header />
   <main>
     <Hero />
@@ -81,6 +94,7 @@ const jsonLd = {
     <Menu />
     <Booking />
     <Infos />
+    <Faq />
   </main>
   <Footer />
   <script>

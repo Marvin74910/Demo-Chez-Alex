@@ -1,5 +1,5 @@
 ---
-import { restaurant } from '../data/siteData.mjs';
+import { restaurant, seo } from '../data/siteData.mjs';
 const year = new Date().getFullYear();
 ---
 
@@ -11,6 +11,7 @@ const year = new Date().getFullYear();
     </div>
     <div>
       <p>{restaurant.address.full}<br /><a href={restaurant.phoneHref}>{restaurant.phone}</a></p>
+      <p class="local">{seo.footerLocal}</p>
     </div>
     <div class="legal">
       <p>© {year} {restaurant.name} — Site de démonstration.<br />Photos : Unsplash (provisoires).</p>
@@ -39,6 +40,10 @@ const year = new Date().getFullYear();
   }
   .footer a {
     color: var(--saffron);
+  }
+  .local {
+    font-size: 0.8rem;
+    opacity: 0.75;
   }
   .pro-link {
     font-size: 0.78rem;

@@ -15,7 +15,7 @@ export const restaurant = {
   subtitle: 'Pizzeria et Spécialité Indienne',
   slogan: 'Saveurs Authentiques, Sourires Garantis',
   description:
-    "CHEZ ALEX, pizzeria artisanale et spécialités indiennes Halal à Châtillon-en-Michaille (Valserhône, 01200). Sur place, à emporter et traiteur. Réservation de table et commande en ligne.",
+    "Pizzeria & restaurant indien Halal à Valserhône (Châtillon-en-Michaille, secteur Bellegarde-sur-Valserine, Ain) : sur place, à emporter, réservation en ligne.",
   phone: '04 58 28 03 05',
   phoneHref: 'tel:+33458280305',
   phoneIntl: '+33458280305',
@@ -64,10 +64,17 @@ export const services = [
 // ---------------------------------------------------------------------------
 // Règles de réservation & commande (anti-surbooking / cutoff)
 // ---------------------------------------------------------------------------
+/** "10:00" → "10h00" */
+export const hh = (t) => t.replace(':', 'h');
+
 export const rules = {
   timeZone: 'Europe/Paris',
   // Heure limite pour réserver / commander en ligne pour le service du jour même
-  cutoff: { midi: '10:00', soir: '16:00' },
+  // Heures limites de prise en ligne le jour même, distinctes pour la salle et l'à emporter
+  cutoff: {
+    resa: { midi: '10:00', soir: '16:00' }, // réservation de table (salle)
+    order: { midi: '11:00', soir: '18:00' }, // commande à emporter
+  },
   // Nombre de jours ouverts à la réservation dans le calendrier
   bookingWindowDays: 30,
   // Capacité de la salle (couverts par service)
@@ -205,12 +212,12 @@ export const menu = {
 // Textes
 // ---------------------------------------------------------------------------
 export const texts = {
-  heroKicker: 'Pizzeria & Spécialité Indienne · Valserhône',
+  heroKicker: 'Sur place · À emporter · Spécialités indiennes Halal',
   heroLead:
     "Deux cuisines, une même passion : des pizzas artisanales cuites au four et des currys indiens Halal mijotés comme là-bas. Au cœur de Châtillon-en-Michaille.",
   presentation: {
     title: 'Deux univers, une seule adresse',
-    lead: "Chez Alex, on ne choisit pas : on partage. Une pizza pour l'un, un butter chicken pour l'autre — et des sourires pour tout le monde.",
+    lead: "Au cœur de Châtillon-en-Michaille, à Valserhône (secteur Bellegarde-sur-Valserine), Chez Alex on ne choisit pas : on partage. Une pizza pour l'un, un butter chicken pour l'autre — et des sourires pour tout le monde.",
     pizza: {
       kicker: 'Côté Italie',
       title: 'Pizzeria artisanale',
@@ -234,8 +241,17 @@ export const texts = {
   blocked: {
     past: 'Cette date est passée.',
     sunday: 'Le restaurant est fermé le dimanche.',
-    cutoff_midi: "Les réservations et commandes en ligne pour ce midi sont closes depuis 10h00.",
-    cutoff_soir: "Les réservations et commandes en ligne pour ce soir sont closes depuis 16h00.",
+    // Messages de cutoff propres à chaque onglet
+    cutoff: {
+      resa: {
+        midi: `La réservation en ligne pour ce midi est close depuis ${hh(rules.cutoff.resa.midi)}.`,
+        soir: `La réservation en ligne pour ce soir est close depuis ${hh(rules.cutoff.resa.soir)}.`,
+      },
+      order: {
+        midi: `La commande à emporter en ligne pour ce midi est close depuis ${hh(rules.cutoff.order.midi)}.`,
+        soir: `La commande à emporter en ligne pour ce soir est close depuis ${hh(rules.cutoff.order.soir)}.`,
+      },
+    },
     full: 'Ce service est complet en ligne.',
     tooManyPizzas: `Au-delà de ${rules.maxOnlinePizzasPerOrder} pizzas, appelez-nous directement : nous organiserons votre commande au mieux avec le four.`,
     noSlot: "Plus aucun créneau de retrait n'est disponible pour cette quantité sur ce service (four et cuisine complets).",
@@ -244,6 +260,58 @@ export const texts = {
     callUs: 'Appelez-nous, nous ferons notre possible pour vous trouver une solution :',
   },
 };
+
+// ---------------------------------------------------------------------------
+// SEO local (titre, h1, zones desservies)
+// ---------------------------------------------------------------------------
+export const seo = {
+  title: 'CHEZ ALEX – Pizzeria & Restaurant Indien à Valserhône (Châtillon-en-Michaille / Bellegarde-sur-Valserine)',
+  h1Sub: 'Pizzeria & Restaurant Indien à Valserhône',
+  h1Local: 'Châtillon-en-Michaille · Bellegarde-sur-Valserine — sur place & à emporter',
+  localLine: 'Châtillon-en-Michaille, Valserhône (secteur Bellegarde-sur-Valserine)',
+  infosLead:
+    "Au 2 Rue de la Poste à Châtillon-en-Michaille, Valserhône (secteur Bellegarde-sur-Valserine, Ain 01), à deux pas de Lancrans et d'Éloise, sur l'axe Annecy / Genève. Parking gratuit à proximité.",
+  footerLocal:
+    "Pizzeria et restaurant indien Halal à Châtillon-en-Michaille, Valserhône (01200) — secteur Bellegarde-sur-Valserine, Lancrans, Éloise, Ain (01), entre Annecy et Genève.",
+  // Zones desservies (JSON-LD areaServed)
+  areaServed: [
+    { type: 'City', name: 'Châtillon-en-Michaille' },
+    { type: 'City', name: 'Valserhône' },
+    { type: 'City', name: 'Bellegarde-sur-Valserine' },
+    { type: 'City', name: 'Lancrans' },
+    { type: 'City', name: 'Éloise' },
+    { type: 'AdministrativeArea', name: 'Ain (01)' },
+    { type: 'City', name: 'Annecy' },
+    { type: 'City', name: 'Genève' },
+  ],
+};
+
+// ---------------------------------------------------------------------------
+// Questions fréquentes (affichées en bas de page + JSON-LD FAQPage)
+// Les réponses reprennent les règles ci-dessus pour rester toujours à jour.
+// ---------------------------------------------------------------------------
+export const faq = [
+  {
+    q: 'Les plats indiens chez Chez Alex sont-ils Halal ?',
+    a: 'Oui, 100 % des viandes de nos plats indiens sont Halal : Butter Chicken Masala, Poulet au Curry, Poulet Tandoori, Agneau Madras, Bœuf Curry Madras, Bœuf Kofta… Tous sont préparés maison avec des épices authentiques.',
+  },
+  {
+    q: 'Peut-on commander des pizzas ou plats indiens à emporter à Valserhône / Bellegarde-sur-Valserine ?',
+    a: `Oui. Commandez en ligne sur ce site (le jour même jusqu'à ${hh(rules.cutoff.order.midi)} pour le midi et ${hh(rules.cutoff.order.soir)} pour le soir, à tout moment pour les jours suivants) et choisissez votre heure de retrait au quart d'heure, ou appelez-nous au ${restaurant.phone}. Le restaurant est à Châtillon-en-Michaille, à quelques minutes du centre de Bellegarde-sur-Valserine.`,
+  },
+  {
+    q: 'Comment réserver une table sur place ?',
+    a: `Réservez en ligne sur ce site — le jour même jusqu'à ${hh(rules.cutoff.resa.midi)} pour le midi et ${hh(rules.cutoff.resa.soir)} pour le soir — ou par téléphone au ${restaurant.phone}. La réservation est confirmée immédiatement ; nous vous rappelons seulement en cas d'imprévu.`,
+  },
+  {
+    q: 'Y a-t-il un parking et un accès PMR au restaurant ?',
+    a: `Oui : parking gratuit à proximité immédiate du ${restaurant.address.street} à Châtillon-en-Michaille, accès PMR, et paiement par carte bancaire accepté.`,
+  },
+  {
+    q: "Quels sont vos jours et horaires d'ouverture ?",
+    a: 'Ouvert du lundi au samedi de 11h00 à 14h00 et de 18h00 à 22h00. Fermé le dimanche.',
+  },
+];
 
 // ---------------------------------------------------------------------------
 // Espace pro (démo)
