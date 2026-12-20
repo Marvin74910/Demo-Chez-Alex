@@ -40,7 +40,7 @@ npm run test:e2e   # tests Playwright mobile + desktop (après npm run build)
 ## SEO local
 
 - Le `<title>`, la meta description et le `<h1>` visent « Pizzeria & Restaurant Indien à Valserhône (Châtillon-en-Michaille / Bellegarde-sur-Valserine) ». Les textes sont dans `seo` de `siteData.mjs`.
-- Le JSON-LD est un `@graph` qui contient `Restaurant` (avec `areaServed` : Châtillon-en-Michaille, Valserhône, Bellegarde-sur-Valserine, Lancrans, Éloise, Ain, Annecy, Genève) et `FAQPage`.
+- Le JSON-LD est un `@graph` qui contient `Restaurant` (avec `areaServed` : Châtillon-en-Michaille, Valserhône, Bellegarde-sur-Valserine, Lancrans, Éloise, Ain ; Annecy et Genève sont seulement cités dans les textes) et `FAQPage`.
 - La FAQ (`faq` de `siteData.mjs`) s'affiche en accordéon avant le pied de page. Ses réponses reprennent automatiquement les heures limites.
 
 ## Mode démo

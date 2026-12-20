@@ -81,6 +81,7 @@ async function run(browser, profile) {
     const areas = ld.areaServed.map((a) => a.name);
     for (const a of ['Châtillon-en-Michaille', 'Valserhône', 'Bellegarde-sur-Valserine', 'Lancrans', 'Éloise', 'Ain (01)'])
       expect(areas.includes(a), 'areaServed ' + a);
+    expect(!areas.includes('Annecy') && !areas.includes('Genève'), 'Annecy / Genève absents de areaServed');
     // SEO local : title, description, h1
     const title = await page.title();
     expect(/Pizzeria & Restaurant Indien à Valserhône/.test(title) && /Châtillon-en-Michaille/.test(title) && /Bellegarde-sur-Valserine/.test(title), 'title : ' + title);

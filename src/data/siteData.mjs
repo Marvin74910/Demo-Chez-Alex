@@ -273,7 +273,7 @@ export const seo = {
     "Au 2 Rue de la Poste à Châtillon-en-Michaille, Valserhône (secteur Bellegarde-sur-Valserine, Ain 01), à deux pas de Lancrans et d'Éloise, sur l'axe Annecy / Genève. Parking gratuit à proximité.",
   footerLocal:
     "Pizzeria et restaurant indien Halal à Châtillon-en-Michaille, Valserhône (01200) — secteur Bellegarde-sur-Valserine, Lancrans, Éloise, Ain (01), entre Annecy et Genève.",
-  // Zones desservies (JSON-LD areaServed)
+  // Zones desservies (JSON-LD areaServed) — Annecy / Genève restent uniquement cités dans les textes
   areaServed: [
     { type: 'City', name: 'Châtillon-en-Michaille' },
     { type: 'City', name: 'Valserhône' },
@@ -281,8 +281,6 @@ export const seo = {
     { type: 'City', name: 'Lancrans' },
     { type: 'City', name: 'Éloise' },
     { type: 'AdministrativeArea', name: 'Ain (01)' },
-    { type: 'City', name: 'Annecy' },
-    { type: 'City', name: 'Genève' },
   ],
 };
 
