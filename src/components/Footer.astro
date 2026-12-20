@@ -1,0 +1,56 @@
+---
+import { restaurant } from '../data/siteData.mjs';
+const year = new Date().getFullYear();
+---
+
+<footer class="footer">
+  <div class="container foot">
+    <div>
+      <strong class="fname">{restaurant.name}</strong>
+      <p>{restaurant.subtitle}<br /><em>« {restaurant.slogan} »</em></p>
+    </div>
+    <div>
+      <p>{restaurant.address.full}<br /><a href={restaurant.phoneHref}>{restaurant.phone}</a></p>
+    </div>
+    <div class="legal">
+      <p>© {year} {restaurant.name} — Site de démonstration.<br />Photos : Unsplash (provisoires).</p>
+      <a href="/espace-pro/" class="pro-link" rel="nofollow">Espace pro (démo)</a>
+    </div>
+  </div>
+</footer>
+
+<style>
+  .footer {
+    background: #120f0d;
+    color: rgba(242, 233, 220, 0.7);
+    padding: 2.5rem 0 calc(2.5rem + env(safe-area-inset-bottom));
+    font-size: 0.9rem;
+  }
+  .foot {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 1.5rem;
+  }
+  .fname {
+    font-family: var(--font-display);
+    font-size: 1.4rem;
+    color: #fff;
+    letter-spacing: 0.05em;
+  }
+  .footer a {
+    color: var(--saffron);
+  }
+  .pro-link {
+    font-size: 0.78rem;
+    opacity: 0.55;
+    color: rgba(242, 233, 220, 0.7) !important;
+  }
+  .pro-link:hover {
+    opacity: 1;
+  }
+  @media (max-width: 760px) {
+    .foot {
+      grid-template-columns: 1fr;
+    }
+  }
+</style>

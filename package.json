@@ -1,0 +1,19 @@
+{
+  "name": "demo-chez-alex",
+  "type": "module",
+  "version": "1.0.0",
+  "private": true,
+  "scripts": {
+    "dev": "astro dev",
+    "build": "astro build",
+    "preview": "astro preview",
+    "test:rules": "node tests/rules.test.mjs",
+    "test:e2e": "node tests/e2e.cjs"
+  },
+  "dependencies": {
+    "@astrojs/sitemap": "^3.7.8",
+    "@fontsource-variable/inter": "^5.3.2",
+    "@fontsource/playfair-display": "^5.3.1",
+    "astro": "^7.5.2"
+  }
+}

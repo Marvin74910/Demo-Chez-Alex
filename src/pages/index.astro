@@ -1,0 +1,99 @@
+---
+import Base from '../layouts/Base.astro';
+import Header from '../components/Header.astro';
+import Hero from '../components/Hero.astro';
+import Presentation from '../components/Presentation.astro';
+import Menu from '../components/Menu.astro';
+import Booking from '../components/Booking.astro';
+import Infos from '../components/Infos.astro';
+import Footer from '../components/Footer.astro';
+import { restaurant, hours, menu, siteUrl, images, services } from '../data/siteData.mjs';
+
+const jsonLd = {
+  '@context': 'https://schema.org',
+  '@type': 'Restaurant',
+  '@id': `${siteUrl}/#restaurant`,
+  name: restaurant.name,
+  alternateName: `${restaurant.name} — ${restaurant.subtitle}`,
+  slogan: restaurant.slogan,
+  description: restaurant.description,
+  url: `${siteUrl}/`,
+  telephone: restaurant.phoneIntl,
+  image: [images.heroPizza, images.heroIndian],
+  priceRange: restaurant.priceRange,
+  servesCuisine: restaurant.cuisines,
+  acceptsReservations: true,
+  paymentAccepted: 'Cash, Credit Card',
+  currenciesAccepted: 'EUR',
+  address: {
+    '@type': 'PostalAddress',
+    streetAddress: restaurant.address.street,
+    addressLocality: `${restaurant.address.locality}, ${restaurant.address.city}`,
+    postalCode: restaurant.address.postalCode,
+    addressRegion: restaurant.address.region,
+    addressCountry: restaurant.address.country,
+  },
+  geo: { '@type': 'GeoCoordinates', latitude: restaurant.geo.lat, longitude: restaurant.geo.lng },
+  hasMap: restaurant.mapsUrl,
+  areaServed: ['Valserhône', 'Châtillon-en-Michaille', 'Bellegarde-sur-Valserine', 'Lancrans'],
+  openingHoursSpecification: Object.values(hours.services).map((s) => ({
+    '@type': 'OpeningHoursSpecification',
+    dayOfWeek: hours.schemaDays.map((d) => `https://schema.org/${d}`),
+    opens: s.open,
+    closes: s.close,
+  })),
+  amenityFeature: services.map((s) => ({ '@type': 'LocationFeatureSpecification', name: s.label, value: true })),
+  potentialAction: {
+    '@type': 'ReserveAction',
+    target: {
+      '@type': 'EntryPoint',
+      urlTemplate: `${siteUrl}/#reserver`,
+      actionPlatform: ['https://schema.org/DesktopWebPlatform', 'https://schema.org/MobileWebPlatform'],
+    },
+    result: { '@type': 'FoodEstablishmentReservation', name: 'Réservation de table' },
+  },
+  hasMenu: {
+    '@type': 'Menu',
+    name: 'La carte de CHEZ ALEX',
+    inLanguage: 'fr',
+    hasMenuSection: Object.values(menu).flatMap((sec) =>
+      sec.categories.map((cat) => ({
+        '@type': 'MenuSection',
+        name: `${sec.title} — ${cat.title}`,
+        hasMenuItem: cat.items.map((it) => ({
+          '@type': 'MenuItem',
+          name: it.name,
+          description: it.desc,
+          ...(sec.id === 'indian' ? { suitableForDiet: 'https://schema.org/HalalDiet' } : {}),
+          offers: { '@type': 'Offer', price: it.price.toFixed(2), priceCurrency: 'EUR' },
+        })),
+      })),
+    ),
+  },
+};
+---
+
+<Base title="CHEZ ALEX — Pizzeria & Spécialité Indienne Halal à Valserhône (Châtillon-en-Michaille)" jsonLd={jsonLd}>
+  <Header />
+  <main>
+    <Hero />
+    <Presentation />
+    <Menu />
+    <Booking />
+    <Infos />
+  </main>
+  <Footer />
+  <script>
+    const io = new IntersectionObserver(
+      (entries) =>
+        entries.forEach((e) => {
+          if (e.isIntersecting) {
+            e.target.classList.add('is-visible');
+            io.unobserve(e.target);
+          }
+        }),
+      { threshold: 0.12, rootMargin: '0px 0px -40px 0px' },
+    );
+    document.querySelectorAll('.reveal').forEach((el) => io.observe(el));
+  </script>
+</Base>

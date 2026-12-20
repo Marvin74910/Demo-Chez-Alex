@@ -1,0 +1,243 @@
+// ============================================================================
+//  CHEZ ALEX — Données métier centralisées
+//  Toutes les informations du restaurant (coordonnées, horaires, carte, prix,
+//  règles de réservation / commande, capacités, textes) sont ici.
+//  Modifier ce fichier suffit à mettre à jour l'ensemble du site.
+// ============================================================================
+
+export const siteUrl = 'https://demo-chez-alex.vercel.app'; // à remplacer par le domaine définitif
+
+// ---------------------------------------------------------------------------
+// Identité & coordonnées
+// ---------------------------------------------------------------------------
+export const restaurant = {
+  name: 'CHEZ ALEX',
+  subtitle: 'Pizzeria et Spécialité Indienne',
+  slogan: 'Saveurs Authentiques, Sourires Garantis',
+  description:
+    "CHEZ ALEX, pizzeria artisanale et spécialités indiennes Halal à Châtillon-en-Michaille (Valserhône, 01200). Sur place, à emporter et traiteur. Réservation de table et commande en ligne.",
+  phone: '04 58 28 03 05',
+  phoneHref: 'tel:+33458280305',
+  phoneIntl: '+33458280305',
+  address: {
+    street: '2 Rue de la Poste',
+    locality: 'Châtillon-en-Michaille',
+    city: 'Valserhône',
+    postalCode: '01200',
+    region: 'Ain',
+    country: 'FR',
+    full: '2 Rue de la Poste, Châtillon-en-Michaille, 01200 Valserhône',
+  },
+  geo: { lat: 46.1437, lng: 5.7991 },
+  mapsUrl:
+    'https://www.google.com/maps/search/?api=1&query=2+Rue+de+la+Poste+Ch%C3%A2tillon-en-Michaille+01200+Valserh%C3%B4ne',
+  priceRange: '€€',
+  cuisines: ['Pizza', 'Italian', 'Indian'],
+};
+
+// ---------------------------------------------------------------------------
+// Horaires (0 = dimanche … 6 = samedi)
+// ---------------------------------------------------------------------------
+export const hours = {
+  closedDays: [0], // dimanche fermé
+  services: {
+    midi: { label: 'Midi', open: '11:00', close: '14:00' },
+    soir: { label: 'Soir', open: '18:00', close: '22:00' },
+  },
+  display: [
+    { days: 'Du lundi au samedi', slots: '11h00 – 14h00 et 18h00 – 22h00' },
+    { days: 'Dimanche', slots: 'Fermé' },
+  ],
+  // Pour le JSON-LD
+  schemaDays: ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'],
+};
+
+export const services = [
+  { id: 'sur-place', label: 'Sur place', icon: '🍽️' },
+  { id: 'emporter', label: 'À emporter', icon: '🥡' },
+  { id: 'traiteur', label: 'Traiteur', icon: '🎉' },
+  { id: 'parking', label: 'Parking gratuit à proximité', icon: '🅿️' },
+  { id: 'pmr', label: 'Accès PMR', icon: '♿' },
+  { id: 'cb', label: 'CB acceptée', icon: '💳' },
+];
+
+// ---------------------------------------------------------------------------
+// Règles de réservation & commande (anti-surbooking / cutoff)
+// ---------------------------------------------------------------------------
+export const rules = {
+  timeZone: 'Europe/Paris',
+  // Heure limite pour réserver / commander en ligne pour le service du jour même
+  cutoff: { midi: '10:00', soir: '16:00' },
+  // Nombre de jours ouverts à la réservation dans le calendrier
+  bookingWindowDays: 30,
+  // Capacité de la salle (couverts par service)
+  capacity: { midi: 40, soir: 50 },
+  maxCoversOnline: 10, // au-delà : appeler le restaurant
+  // Capacité commandes à emporter (nombre de commandes par service)
+  ordersCapacity: { midi: 25, soir: 35 },
+  // Créneaux de retrait à emporter
+  pickup: {
+    midi: { start: '11:30', end: '13:45', step: 15 },
+    soir: { start: '18:15', end: '21:30', step: 15 },
+  },
+  // Statut appliqué automatiquement à toute réservation / commande validée
+  defaultStatus: 'confirmee',
+};
+
+export const reservationStatuses = [
+  { id: 'confirmee', label: 'Confirmée' },
+  { id: 'arrivee', label: 'Arrivée' },
+  { id: 'annulee', label: 'Annulée' },
+];
+
+export const orderStatuses = [
+  { id: 'confirmee', label: 'Confirmée' },
+  { id: 'preparation', label: 'En préparation' },
+  { id: 'prete', label: 'Prête' },
+  { id: 'recuperee', label: 'Récupérée' },
+];
+
+// ---------------------------------------------------------------------------
+// Visuels (libres de droits — Unsplash — à remplacer par les photos du client)
+// ---------------------------------------------------------------------------
+const u = (id, w = 1200) =>
+  `https://images.unsplash.com/${id}?auto=format&fit=crop&w=${w}&q=70`;
+
+export const images = {
+  heroPizza: u('photo-1513104890138-7c749659a591', 1400),
+  heroIndian: u('photo-1585937421612-70a008356fbe', 1400),
+  pizza: u('photo-1574071318508-1cdbab80d002', 900),
+  indian: u('photo-1565557623262-b51c2513a641', 900),
+  naan: u('photo-1631452180519-c014fe946bc7', 900),
+  oven: u('photo-1604382354936-07c5d9983bd3', 900),
+};
+
+// ---------------------------------------------------------------------------
+// LA CARTE
+// ---------------------------------------------------------------------------
+export const pizzaOptions = [
+  { id: 'garniture', label: 'Changement de garniture', price: 1 },
+  { id: 'oeuf', label: 'Supplément œuf', price: 1 },
+];
+export const eggSupplement = 1; // € — option proposée à la commande
+
+export const menu = {
+  pizzas: {
+    id: 'pizzas',
+    title: 'Nos Pizzas',
+    tagline: 'Pâte maison, cuisson au four — la tradition de la trattoria',
+    categories: [
+      {
+        id: 'tomate',
+        title: 'Base Tomate',
+        items: [
+          { id: 'p-enfant', name: 'Pizza Enfant', price: 7.0, desc: 'Sauce tomate, jambon, fromage' },
+          { id: 'p-marguerite', name: 'Marguerite', price: 8.5, desc: 'Sauce tomate, fromage, olives' },
+          { id: 'p-napolitaine', name: 'Napolitaine', price: 10.5, desc: 'Sauce tomate, fromage, anchois, olives' },
+          { id: 'p-reine', name: 'Reine', price: 11.5, desc: 'Sauce tomate, jambon, champignons, fromage, olives' },
+          { id: 'p-chorizo', name: 'Chorizo', price: 12.5, desc: 'Sauce tomate, fromage, chorizo, poivrons, olives' },
+          { id: 'p-charolaise', name: 'Charolaise', price: 12.5, desc: 'Sauce tomate, fromage, viande hachée, oignons, persillade, olives' },
+          { id: 'p-merguez', name: 'Merguez', price: 12.5, desc: 'Sauce tomate, fromage, merguez, poivrons, olives' },
+          { id: 'p-paysanne', name: 'Paysanne', price: 12.5, desc: 'Sauce tomate, fromage, lardons, champignons, oignons, olives' },
+          { id: 'p-jambon-cru', name: 'Jambon cru', price: 12.5, desc: 'Sauce tomate, fromage, jambon cru, olives' },
+          { id: 'p-vegetarienne', name: 'Végétarienne', price: 12.5, desc: 'Sauce tomate, fromage, champignons, oignons, poivrons, aubergine, courgettes, olives', veg: true },
+          { id: 'p-4-fromages', name: '4 Fromages', price: 13.0, desc: 'Sauce tomate, fromage, raclette, chèvre, roquefort, olives', veg: true },
+          { id: 'p-calzone', name: 'Calzone', price: 13.0, desc: 'Sauce tomate, fromage, jambon blanc, champignons, œuf' },
+          { id: 'p-nicoise', name: 'Niçoise', price: 13.0, desc: 'Sauce tomate, fromage, thon, oignons, olives' },
+        ],
+      },
+      {
+        id: 'creme',
+        title: 'Base Crème',
+        items: [
+          { id: 'p-savoyarde', name: 'Savoyarde', price: 13.5, desc: 'Crème fraîche, fromage, lardons, reblochon, oignons, pomme de terre, olives' },
+          { id: 'p-saumon', name: 'Pizza au saumon', price: 13.5, desc: 'Crème fraîche, fromage, saumon, oignons, jus de citron, olives' },
+          { id: 'p-chevre-miel', name: 'Chèvre miel', price: 13.0, desc: 'Crème fraîche, fromage, chèvre, noix, miel, olives', veg: true },
+        ],
+      },
+      {
+        id: 'special',
+        title: 'Base Spécial',
+        items: [
+          { id: 'p-tandoori', name: 'Poulet tandoori', price: 13.0, desc: 'Sauce curry, fromage, poulet tandoori, oignons, poivrons, olives' },
+          { id: 'p-crevettes-tikka', name: 'Crevettes tikka', price: 13.5, desc: 'Sauce curry, fromage, crevettes tikka, oignons, olives' },
+          { id: 'p-burger', name: 'Pizza Burger', price: 13.5, desc: 'Sauce burger, fromage, viande hachée, oignons, cornichons, cheddar, olives' },
+          { id: 'p-kebab', name: 'Pizza Kebab', price: 13.0, desc: 'Sauce blanche, fromage, kebab, oignons, tomate, olives' },
+        ],
+      },
+    ],
+  },
+  indian: {
+    id: 'indian',
+    title: 'Nos Plats Indiens',
+    tagline: 'Recettes traditionnelles, épices choisies, mijotés avec patience',
+    halal: true,
+    categories: [
+      {
+        id: 'plats',
+        title: 'Spécialités — Halal',
+        items: [
+          { id: 'i-butter-chicken', name: 'Butter Chicken Masala', price: 16.0, desc: 'Blanc de poulet, oignons, tomates, ail, gingembre, noix de cajou, épices, crème, beurre', signature: true },
+          { id: 'i-poulet-curry', name: 'Poulet au Curry', price: 15.0, desc: 'Blanc de poulet, oignons, tomates, ail, gingembre, épices, crème' },
+          { id: 'i-poulet-tandoori', name: 'Poulet Tandoori', price: 15.0, desc: 'Cuisse de poulet rôtie avec des épices tandoori' },
+          { id: 'i-agneau-madras', name: 'Agneau Madras', price: 18.0, desc: 'Agneau, oignons, tomates, ail, gingembre, épices, crème de coco' },
+          { id: 'i-boeuf-madras', name: 'Bœuf Curry Madras', price: 17.0, desc: 'Bœuf, oignons, tomates, ail, gingembre, épices, crème de coco' },
+          { id: 'i-boeuf-kofta', name: 'Bœuf Kofta au Curry', price: 17.0, desc: 'Boulettes de bœuf, épices, tomates, oignons, crème' },
+          { id: 'i-crevettes-curry', name: 'Crevettes au Curry', price: 17.0, desc: 'Crevettes, oignons, tomates, ail, gingembre, épices, crème' },
+        ],
+      },
+    ],
+  },
+};
+
+// ---------------------------------------------------------------------------
+// Textes
+// ---------------------------------------------------------------------------
+export const texts = {
+  heroKicker: 'Pizzeria & Spécialité Indienne · Valserhône',
+  heroLead:
+    "Deux cuisines, une même passion : des pizzas artisanales cuites au four et des currys indiens Halal mijotés comme là-bas. Au cœur de Châtillon-en-Michaille.",
+  presentation: {
+    title: 'Deux univers, une seule adresse',
+    lead: "Chez Alex, on ne choisit pas : on partage. Une pizza pour l'un, un butter chicken pour l'autre — et des sourires pour tout le monde.",
+    pizza: {
+      kicker: 'Côté Italie',
+      title: 'Pizzeria artisanale',
+      text: "Pâte pétrie maison et reposée longuement, sauce tomate généreuse, fromage fondant et garnitures choisies. Des classiques de la trattoria aux créations du chef, comme la pizza poulet tandoori.",
+      points: ['Pâte maison', 'Cuisson au four', '20 recettes', 'Dès 7 €'],
+    },
+    indian: {
+      kicker: "Côté Inde",
+      title: 'Cuisine indienne traditionnelle',
+      text: "Butter chicken, agneau Madras, kofta… Des recettes authentiques aux épices torréfiées, ail et gingembre frais, crème de coco. Toutes nos viandes sont 100 % Halal.",
+      points: ['Viandes 100 % Halal', 'Épices authentiques', 'Mijoté maison', 'Dès 15 €'],
+    },
+  },
+  halalBadge: 'Viandes 100 % Halal',
+  confirmation: {
+    reservation:
+      "Votre table est réservée ! Votre réservation est confirmée. L'équipe de Chez Alex vous rappellera uniquement en cas d'imprévu.",
+    order:
+      "Votre commande est confirmée ! Elle sera prête à l'heure choisie. L'équipe vous rappellera uniquement en cas d'imprévu.",
+  },
+  blocked: {
+    past: 'Cette date est passée.',
+    sunday: 'Le restaurant est fermé le dimanche.',
+    cutoff_midi: "Les réservations et commandes en ligne pour ce midi sont closes depuis 10h00.",
+    cutoff_soir: "Les réservations et commandes en ligne pour ce soir sont closes depuis 16h00.",
+    full: 'Ce service est complet en ligne.',
+    closed: 'Les commandes en ligne sont fermées pour ce service.',
+    capacity: "Il ne reste pas assez de places en ligne pour ce nombre de couverts.",
+    callUs: 'Appelez-nous, nous ferons notre possible pour vous trouver une solution :',
+  },
+};
+
+// ---------------------------------------------------------------------------
+// Espace pro (démo)
+// ---------------------------------------------------------------------------
+export const pro = {
+  demoPin: '1234',
+  storageKey: 'chezalex-demo-v1',
+  sessionKey: 'chezalex-pro-session',
+  sessionHours: 12,
+};

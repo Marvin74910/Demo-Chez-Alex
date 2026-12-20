@@ -1,0 +1,190 @@
+---
+import { restaurant, hours, services } from '../data/siteData.mjs';
+const mapSrc = `https://www.openstreetmap.org/export/embed.html?bbox=${restaurant.geo.lng - 0.008}%2C${restaurant.geo.lat - 0.004}%2C${restaurant.geo.lng + 0.008}%2C${restaurant.geo.lat + 0.004}&layer=mapnik&marker=${restaurant.geo.lat}%2C${restaurant.geo.lng}`;
+---
+
+<section class="section infos" id="infos" aria-labelledby="infos-title">
+  <div class="container">
+    <div class="section-head reveal">
+      <span class="kicker">Infos pratiques</span>
+      <h2 id="infos-title">Nous trouver</h2>
+      <p>Au cœur de Châtillon-en-Michaille, à Valserhône. Parking gratuit à proximité.</p>
+    </div>
+    <div class="grid">
+      <div class="info-cards">
+        <div class="info reveal">
+          <h3>Adresse</h3>
+          <address>
+            {restaurant.address.street}<br />
+            {restaurant.address.locality}<br />
+            {restaurant.address.postalCode} {restaurant.address.city}
+          </address>
+          <a class="btn btn-ghost btn-sm" href={restaurant.mapsUrl} target="_blank" rel="noopener">Itinéraire →</a>
+        </div>
+        <div class="info reveal">
+          <h3>Horaires</h3>
+          <dl class="hours">
+            {
+              hours.display.map((h) => (
+                <div class={h.slots === 'Fermé' ? 'closed' : ''}>
+                  <dt>{h.days}</dt>
+                  <dd>{h.slots}</dd>
+                </div>
+              ))
+            }
+          </dl>
+          <p class="today" data-today></p>
+        </div>
+        <div class="info info-call reveal">
+          <h3>Réservations & commandes</h3>
+          <p>Une question, un groupe, une prestation traiteur&nbsp;?</p>
+          <a class="btn btn-tomato" href={restaurant.phoneHref}>
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M6.6 10.8a15.1 15.1 0 0 0 6.6 6.6l2.2-2.2c.3-.3.7-.4 1-.2 1.1.4 2.3.6 3.6.6.6 0 1 .4 1 1V20c0 .6-.4 1-1 1A17 17 0 0 1 3 4c0-.6.4-1 1-1h3.5c.6 0 1 .4 1 1 0 1.3.2 2.5.6 3.6.1.3 0 .7-.2 1z"/></svg>
+            Appeler le {restaurant.phone}
+          </a>
+        </div>
+        <ul class="services reveal" aria-label="Services">
+          {services.map((s) => <li><span aria-hidden="true">{s.icon}</span>{s.label}</li>)}
+        </ul>
+      </div>
+      <div class="map reveal">
+        <iframe title="Plan d'accès CHEZ ALEX" src={mapSrc} loading="lazy" referrerpolicy="no-referrer"></iframe>
+      </div>
+    </div>
+  </div>
+</section>
+
+<style>
+  .infos {
+    background: var(--charcoal);
+    color: #f2e9dc;
+  }
+  .infos .section-head p {
+    color: rgba(242, 233, 220, 0.7);
+  }
+  .infos .kicker {
+    color: var(--saffron);
+  }
+  .grid {
+    display: grid;
+    grid-template-columns: 1.1fr 1fr;
+    gap: 2rem;
+  }
+  .info-cards {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 1rem;
+  }
+  .info {
+    background: var(--charcoal-2);
+    border: 1px solid rgba(255, 255, 255, 0.08);
+    border-radius: var(--radius);
+    padding: 1.4rem;
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 0.4rem;
+  }
+  .info h3 {
+    font-size: 1.25rem;
+    color: #fff;
+  }
+  address {
+    font-style: normal;
+    margin-bottom: 0.8rem;
+  }
+  .info .btn-ghost {
+    color: var(--saffron);
+    margin-top: auto;
+  }
+  .info-call {
+    grid-column: 1 / -1;
+    background: linear-gradient(135deg, var(--bordeaux), var(--tomato-dark));
+  }
+  .hours {
+    margin: 0;
+    display: grid;
+    gap: 0.5rem;
+    width: 100%;
+  }
+  .hours div {
+    display: grid;
+    gap: 0.05rem;
+  }
+  .hours dt {
+    font-weight: 700;
+  }
+  .hours dd {
+    margin: 0;
+    color: rgba(242, 233, 220, 0.8);
+  }
+  .hours .closed dd {
+    color: #f0a39b;
+  }
+  .today {
+    margin: 0.5rem 0 0;
+    font-size: 0.85rem;
+    font-weight: 700;
+    color: var(--saffron);
+  }
+  .services {
+    grid-column: 1 / -1;
+    list-style: none;
+    padding: 0;
+    margin: 0;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+  }
+  .services li {
+    display: inline-flex;
+    gap: 0.45rem;
+    align-items: center;
+    padding: 0.5rem 0.9rem;
+    border-radius: 999px;
+    background: rgba(255, 255, 255, 0.06);
+    border: 1px solid rgba(255, 255, 255, 0.1);
+    font-size: 0.9rem;
+  }
+  .map {
+    border-radius: var(--radius);
+    overflow: hidden;
+    min-height: 360px;
+    background: var(--charcoal-2);
+    border: 1px solid rgba(255, 255, 255, 0.08);
+  }
+  .map iframe {
+    width: 100%;
+    height: 100%;
+    min-height: 360px;
+    border: 0;
+    filter: saturate(0.85);
+  }
+  @media (max-width: 900px) {
+    .grid {
+      grid-template-columns: 1fr;
+    }
+  }
+  @media (max-width: 520px) {
+    .info-cards {
+      grid-template-columns: 1fr;
+    }
+  }
+</style>
+
+<script>
+  import { parisNow, weekdayOf, toMinutes } from '../lib/booking.mjs';
+  import { hours } from '../data/siteData.mjs';
+  const el = document.querySelector('[data-today]');
+  function update() {
+    if (!el) return;
+    const p = parisNow();
+    if (hours.closedDays.includes(weekdayOf(p.date))) {
+      el.textContent = '● Fermé aujourd’hui (dimanche)';
+      return;
+    }
+    const open = Object.values(hours.services).find((s) => p.minutes >= toMinutes(s.open) && p.minutes < toMinutes(s.close));
+    el.textContent = open ? '● Ouvert en ce moment' : '● Fermé en ce moment';
+  }
+  update();
+</script>

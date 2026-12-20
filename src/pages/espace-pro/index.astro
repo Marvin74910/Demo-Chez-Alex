@@ -1,0 +1,1002 @@
+---
+import Base from '../../layouts/Base.astro';
+import { restaurant, rules, hours } from '../../data/siteData.mjs';
+---
+
+<Base title="Espace pro — CHEZ ALEX (démo)" description="Espace professionnel CHEZ ALEX" noindex bodyClass="pro-body">
+  <!-- ======================== CONNEXION ======================== -->
+  <main class="login" data-login>
+    <form class="login-card" data-login-form>
+      <div class="logo">CHEZ ALEX</div>
+      <h1>Espace pro</h1>
+      <p class="muted">Mode démo — les données sont stockées uniquement dans ce navigateur.</p>
+      <label for="pin">Code PIN</label>
+      <input id="pin" name="pin" class="pin" type="password" inputmode="numeric" autocomplete="one-time-code" maxlength="8" placeholder="••••" required />
+      <p class="err" data-login-error role="alert" hidden>Code incorrect.</p>
+      <button class="btn btn-tomato btn-block" type="submit">Se connecter</button>
+      <p class="demo-hint">Démo&nbsp;: PIN <strong>1234</strong></p>
+      <a href="/" class="back">← Retour au site</a>
+    </form>
+  </main>
+
+  <!-- ======================== APPLICATION ======================== -->
+  <div class="app" data-app hidden>
+    <header class="topbar">
+      <div class="tb-left">
+        <strong class="tb-logo">CHEZ ALEX</strong>
+        <span class="tb-badge">Pro · Démo</span>
+      </div>
+      <div class="tb-clock" data-clock></div>
+      <div class="tb-actions">
+        <button class="btn btn-sm btn-light" data-reset type="button" title="Recharger les données de démonstration">Réinitialiser la démo</button>
+        <button class="btn btn-sm btn-ghost" data-logout type="button">Déconnexion</button>
+      </div>
+    </header>
+
+    <nav class="ptabs" role="tablist" aria-label="Sections">
+      <button role="tab" aria-selected="true" data-ptab="resa">🍽️ Réservations <span class="count" data-count-resa>0</span></button>
+      <button role="tab" aria-selected="false" data-ptab="orders">🥡 À emporter <span class="count" data-count-orders>0</span></button>
+    </nav>
+
+    <div class="toolbar">
+      <div class="filters" role="group" aria-label="Filtrer par service">
+        <button type="button" data-filter="all" aria-pressed="true">Tous</button>
+        <button type="button" data-filter="midi" aria-pressed="false">Midi</button>
+        <button type="button" data-filter="soir" aria-pressed="false">Soir</button>
+      </div>
+      <label class="goto">
+        <span>Voir une date</span>
+        <input type="date" class="input" data-goto />
+      </label>
+      <button type="button" class="btn btn-sm btn-tomato" data-add-resa-toggle>+ Réservation téléphonique</button>
+    </div>
+
+    <!-- Ajout manuel -->
+    <form class="add-form" data-add-form hidden>
+      <h2>Nouvelle réservation (téléphone)</h2>
+      <div class="add-grid">
+        <label>Date<input type="date" name="date" class="input" required /></label>
+        <label>Service
+          <select name="service" class="input">
+            <option value="midi">Midi</option>
+            <option value="soir">Soir</option>
+          </select>
+        </label>
+        <label>Couverts<input type="number" name="covers" class="input" min="1" max="60" value="2" required /></label>
+        <label>Heure<input type="time" name="time" class="input" /></label>
+        <label>Nom<input name="name" class="input" required /></label>
+        <label>Téléphone<input name="phone" type="tel" class="input" required /></label>
+        <label class="wide">Notes / allergies<input name="note" class="input" placeholder="Allergies, chaise bébé…" /></label>
+      </div>
+      <p class="err" data-add-error hidden></p>
+      <div class="add-actions">
+        <button type="button" class="btn btn-sm btn-ghost" data-add-cancel>Annuler</button>
+        <button type="submit" class="btn btn-sm btn-tomato">Ajouter (Confirmée)</button>
+      </div>
+    </form>
+
+    <main class="board">
+      <section data-pview="resa" aria-label="Réservations"></section>
+      <section data-pview="orders" aria-label="Commandes à emporter" hidden></section>
+    </main>
+    <div class="toast" data-toast role="status" aria-live="polite"></div>
+  </div>
+</Base>
+
+<style is:global>
+  .pro-body {
+    background: #f3ede3;
+    min-height: 100vh;
+  }
+  .pro-body .muted {
+    color: var(--muted);
+  }
+  /* Login */
+  .login {
+    min-height: 100vh;
+    display: grid;
+    place-items: center;
+    padding: 1.5rem;
+    background:
+      radial-gradient(circle at 20% 20%, rgba(200, 54, 43, 0.35), transparent 40%),
+      radial-gradient(circle at 80% 80%, rgba(109, 21, 40, 0.5), transparent 45%), var(--charcoal);
+  }
+  .login[hidden] {
+    display: none;
+  }
+  .login-card {
+    width: min(100%, 380px);
+    background: #fff;
+    border-radius: 22px;
+    padding: 2rem 1.6rem;
+    box-shadow: var(--shadow-lg);
+    display: grid;
+    gap: 0.7rem;
+    text-align: center;
+    animation: pop 0.4s var(--ease);
+  }
+  .login-card .logo {
+    font-family: var(--font-display);
+    font-weight: 700;
+    letter-spacing: 0.08em;
+    color: var(--tomato);
+    font-size: 1.2rem;
+  }
+  .login-card h1 {
+    margin: 0;
+    font-size: 2rem;
+  }
+  .login-card label {
+    font-weight: 700;
+    text-align: left;
+  }
+  .pin {
+    font-size: 1.8rem;
+    letter-spacing: 0.6em;
+    text-align: center;
+    padding: 0.6rem;
+    border-radius: 14px;
+    border: 2px solid var(--line);
+    width: 100%;
+  }
+  .pin:focus {
+    outline: none;
+    border-color: var(--tomato);
+  }
+  .login-card.shake {
+    animation: shake 0.4s;
+  }
+  @keyframes shake {
+    25% {
+      transform: translateX(-8px);
+    }
+    75% {
+      transform: translateX(8px);
+    }
+  }
+  .err {
+    color: var(--danger);
+    font-weight: 600;
+    margin: 0;
+  }
+  .demo-hint {
+    font-size: 0.85rem;
+    background: #fff7e6;
+    border-radius: 10px;
+    padding: 0.4rem;
+    margin: 0;
+  }
+  .back {
+    font-size: 0.85rem;
+    color: var(--muted);
+  }
+
+  /* App */
+  .app[hidden] {
+    display: none;
+  }
+  .topbar {
+    position: sticky;
+    top: 0;
+    z-index: 20;
+    background: var(--charcoal);
+    color: #fff;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.8rem;
+    padding: 0.7rem clamp(0.8rem, 3vw, 1.6rem);
+    flex-wrap: wrap;
+  }
+  .tb-logo {
+    font-family: var(--font-display);
+    font-size: 1.25rem;
+    letter-spacing: 0.06em;
+  }
+  .tb-badge {
+    margin-left: 0.5rem;
+    font-size: 0.7rem;
+    background: var(--saffron);
+    color: var(--charcoal);
+    font-weight: 800;
+    padding: 0.15rem 0.5rem;
+    border-radius: 999px;
+    vertical-align: middle;
+  }
+  .tb-clock {
+    font-variant-numeric: tabular-nums;
+    font-size: 0.9rem;
+    opacity: 0.85;
+  }
+  .tb-actions {
+    display: flex;
+    gap: 0.5rem;
+  }
+  .tb-actions .btn-ghost {
+    color: #fff;
+  }
+  .ptabs {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 0.5rem;
+    padding: 0.8rem clamp(0.8rem, 3vw, 1.6rem) 0;
+    max-width: 1300px;
+    margin: 0 auto;
+  }
+  .ptabs button {
+    min-height: 54px;
+    border-radius: 14px;
+    border: 2px solid var(--line);
+    background: #fff;
+    font-weight: 800;
+    font-size: 1.02rem;
+    cursor: pointer;
+  }
+  .ptabs button[aria-selected='true'] {
+    background: var(--charcoal);
+    color: #fff;
+    border-color: var(--charcoal);
+  }
+  .count {
+    display: inline-block;
+    min-width: 1.6rem;
+    padding: 0.05rem 0.45rem;
+    border-radius: 999px;
+    background: var(--tomato);
+    color: #fff;
+    font-size: 0.82rem;
+    margin-left: 0.3rem;
+  }
+  .toolbar {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.6rem;
+    align-items: center;
+    padding: 0.8rem clamp(0.8rem, 3vw, 1.6rem);
+    max-width: 1300px;
+    margin: 0 auto;
+  }
+  .filters {
+    display: inline-flex;
+    background: #fff;
+    border-radius: 999px;
+    padding: 4px;
+    border: 1.5px solid var(--line);
+  }
+  .filters button {
+    border: 0;
+    background: none;
+    padding: 0.45rem 1rem;
+    border-radius: 999px;
+    font-weight: 700;
+    cursor: pointer;
+    min-height: 38px;
+  }
+  .filters button[aria-pressed='true'] {
+    background: var(--tomato);
+    color: #fff;
+  }
+  .goto {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.4rem;
+    font-size: 0.85rem;
+    font-weight: 600;
+  }
+  .goto .input {
+    min-height: 40px;
+    padding: 0.3rem 0.6rem;
+    width: auto;
+  }
+  .toolbar [data-add-resa-toggle] {
+    margin-left: auto;
+  }
+  .add-form {
+    max-width: 1300px;
+    margin: 0 auto 1rem;
+    background: #fff;
+    border-radius: 16px;
+    padding: 1.2rem;
+    box-shadow: var(--shadow);
+    width: calc(100% - 2 * clamp(0.8rem, 3vw, 1.6rem));
+    animation: pop 0.3s var(--ease);
+  }
+  .add-form[hidden] {
+    display: none;
+  }
+  .add-form h2 {
+    font-size: 1.3rem;
+  }
+  .add-grid {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 0.7rem;
+  }
+  .add-grid label {
+    display: grid;
+    gap: 0.25rem;
+    font-weight: 600;
+    font-size: 0.85rem;
+  }
+  .add-grid .wide {
+    grid-column: 1 / -1;
+  }
+  .add-actions {
+    display: flex;
+    justify-content: flex-end;
+    gap: 0.5rem;
+    margin-top: 0.8rem;
+  }
+  .board {
+    max-width: 1300px;
+    margin: 0 auto;
+    padding: 0 clamp(0.8rem, 3vw, 1.6rem) 4rem;
+  }
+  .day-group {
+    margin-top: 1.4rem;
+  }
+  .day-group > h2 {
+    font-size: 1.5rem;
+    display: flex;
+    align-items: center;
+    gap: 0.6rem;
+    margin-bottom: 0.7rem;
+  }
+  .day-group > h2 .pill {
+    font-family: var(--font-sans);
+    font-size: 0.75rem;
+    background: var(--charcoal);
+    color: #fff;
+    border-radius: 999px;
+    padding: 0.15rem 0.6rem;
+  }
+  .closed-day {
+    background: repeating-linear-gradient(-45deg, #efe7da 0 8px, #e9e0d1 8px 16px);
+    border-radius: 14px;
+    padding: 1rem;
+    font-weight: 700;
+    color: var(--muted);
+  }
+  .date-title {
+    font-weight: 800;
+    font-size: 1.05rem;
+    margin: 1rem 0 0.5rem;
+    text-transform: capitalize;
+  }
+  .svc-block {
+    background: #fff;
+    border-radius: 18px;
+    box-shadow: 0 4px 18px -10px rgba(0, 0, 0, 0.25);
+    padding: 1rem;
+    margin-bottom: 1rem;
+    border-top: 5px solid var(--saffron);
+  }
+  .svc-block.soir {
+    border-top-color: var(--bordeaux);
+  }
+  .svc-block.is-full {
+    background: #fff6f4;
+  }
+  .svc-head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.6rem 1rem;
+    margin-bottom: 0.8rem;
+  }
+  .svc-head h3 {
+    margin: 0;
+    font-size: 1.25rem;
+  }
+  .svc-tag {
+    font-size: 0.72rem;
+    font-weight: 800;
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+    padding: 0.2rem 0.55rem;
+    border-radius: 999px;
+    background: #fde8e5;
+    color: var(--danger);
+  }
+  .svc-tag.now {
+    background: #e6f4ea;
+    color: var(--ok);
+  }
+  .svc-tag.cutoff {
+    background: #fff3dc;
+    color: #8a5a00;
+  }
+  .stats {
+    display: flex;
+    gap: 1rem;
+    font-size: 0.9rem;
+  }
+  .stats b {
+    font-size: 1.15rem;
+  }
+  .svc-head .btn {
+    margin-left: auto;
+  }
+  .gauge {
+    height: 10px;
+    border-radius: 999px;
+    background: #eee5d7;
+    overflow: hidden;
+    margin-bottom: 0.3rem;
+  }
+  .gauge span {
+    display: block;
+    height: 100%;
+    border-radius: 999px;
+    background: var(--ok);
+    transition: width 0.5s var(--ease);
+  }
+  .gauge.warn span {
+    background: var(--warn);
+  }
+  .gauge.over span {
+    background: var(--danger);
+  }
+  .gauge-label {
+    font-size: 0.8rem;
+    color: var(--muted);
+    margin-bottom: 0.8rem;
+  }
+  .cards {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(290px, 1fr));
+    gap: 0.7rem;
+  }
+  .empty {
+    color: var(--muted);
+    font-size: 0.9rem;
+    margin: 0;
+  }
+  .pcard {
+    border: 1.5px solid var(--line);
+    border-radius: 14px;
+    padding: 0.85rem;
+    display: grid;
+    gap: 0.5rem;
+    background: #fff;
+    align-content: start;
+    transition: box-shadow 0.2s, opacity 0.2s;
+  }
+  .pcard:hover {
+    box-shadow: var(--shadow);
+  }
+  .pcard[data-status='annulee'],
+  .pcard[data-status='recuperee'] {
+    opacity: 0.55;
+  }
+  .pcard[data-status='arrivee'] {
+    border-color: var(--ok);
+    background: #f4fbf6;
+  }
+  .pcard[data-status='prete'] {
+    border-color: var(--ok);
+    background: #f4fbf6;
+  }
+  .pcard[data-status='preparation'] {
+    border-color: var(--warn);
+    background: #fffaf0;
+  }
+  .pc-top {
+    display: flex;
+    justify-content: space-between;
+    gap: 0.5rem;
+    align-items: flex-start;
+  }
+  .pc-name {
+    font-weight: 800;
+    font-size: 1.05rem;
+  }
+  .pc-meta {
+    font-size: 0.85rem;
+    color: var(--muted);
+  }
+  .pc-big {
+    font-weight: 900;
+    font-size: 1.3rem;
+    text-align: right;
+    line-height: 1.1;
+    white-space: nowrap;
+  }
+  .pc-big small {
+    display: block;
+    font-size: 0.7rem;
+    font-weight: 600;
+    color: var(--muted);
+  }
+  .note {
+    background: #fff7e0;
+    border-left: 4px solid var(--saffron);
+    padding: 0.45rem 0.6rem;
+    border-radius: 8px;
+    font-size: 0.88rem;
+  }
+  .note.allergy {
+    background: #fde8e5;
+    border-left-color: var(--danger);
+    color: #7a1a12;
+    font-weight: 600;
+  }
+  .src {
+    font-size: 0.7rem;
+    font-weight: 700;
+    padding: 0.1rem 0.45rem;
+    border-radius: 999px;
+    background: #eee5d7;
+    white-space: nowrap;
+    display: inline-block;
+  }
+  .status-row {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.3rem;
+  }
+  .status-row button {
+    flex: 1 1 auto;
+    border: 1.5px solid var(--line);
+    background: #fff;
+    border-radius: 10px;
+    padding: 0.4rem 0.5rem;
+    font-size: 0.8rem;
+    font-weight: 700;
+    cursor: pointer;
+    min-height: 38px;
+  }
+  .status-row button[aria-pressed='true'] {
+    color: #fff;
+  }
+  .status-row button[data-s='confirmee'][aria-pressed='true'] {
+    background: #2f5d8a;
+    border-color: #2f5d8a;
+  }
+  .status-row button[data-s='arrivee'][aria-pressed='true'],
+  .status-row button[data-s='prete'][aria-pressed='true'] {
+    background: var(--ok);
+    border-color: var(--ok);
+  }
+  .status-row button[data-s='annulee'][aria-pressed='true'] {
+    background: var(--danger);
+    border-color: var(--danger);
+  }
+  .status-row button[data-s='preparation'][aria-pressed='true'] {
+    background: var(--warn);
+    border-color: var(--warn);
+  }
+  .status-row button[data-s='recuperee'][aria-pressed='true'] {
+    background: var(--muted);
+    border-color: var(--muted);
+  }
+  .pc-actions {
+    display: flex;
+    gap: 0.4rem;
+  }
+  .call {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.35rem;
+    text-decoration: none;
+    font-weight: 700;
+    font-size: 0.88rem;
+    background: #e6f4ea;
+    color: var(--ok);
+    padding: 0.4rem 0.7rem;
+    border-radius: 10px;
+    min-height: 38px;
+  }
+  .order-lines {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+    font-size: 0.9rem;
+    display: grid;
+    gap: 0.15rem;
+  }
+  .order-lines li {
+    display: flex;
+    justify-content: space-between;
+    gap: 0.5rem;
+  }
+  .order-lines .sec-indian::before {
+    content: '✦ ';
+    color: var(--bordeaux);
+  }
+  .order-lines .sec-pizzas::before {
+    content: '● ';
+    color: var(--tomato);
+  }
+  .toast {
+    position: fixed;
+    left: 50%;
+    bottom: 1.2rem;
+    transform: translate(-50%, 150%);
+    background: var(--charcoal);
+    color: #fff;
+    padding: 0.7rem 1.2rem;
+    border-radius: 999px;
+    font-weight: 600;
+    transition: transform 0.3s var(--ease), opacity 0.3s;
+    opacity: 0;
+    pointer-events: none;
+    z-index: 60;
+    max-width: calc(100% - 2rem);
+  }
+  .toast.show {
+    opacity: 1;
+    transform: translate(-50%, 0);
+  }
+  @media (max-width: 760px) {
+    .add-grid {
+      grid-template-columns: 1fr 1fr;
+    }
+    .toolbar [data-add-resa-toggle] {
+      margin-left: 0;
+      width: 100%;
+    }
+    .tb-clock {
+      order: 3;
+      width: 100%;
+    }
+    .svc-head .btn {
+      margin-left: 0;
+      width: 100%;
+    }
+    .cards {
+      grid-template-columns: 1fr;
+    }
+    .ptabs button {
+      font-size: 0.92rem;
+      white-space: nowrap;
+    }
+  }
+</style>
+
+<script>
+  import {
+    store,
+    parisNow,
+    addDays,
+    isClosedDay,
+    formatDayLong,
+    formatPrice,
+    coversFor,
+    ordersFor,
+    calendarBlock,
+    uid,
+    toMinutes,
+  } from '../../lib/booking.mjs';
+  import { pro, rules, hours, reservationStatuses, orderStatuses, restaurant } from '../../data/siteData.mjs';
+
+  const $ = (s) => document.querySelector(s);
+  const $$ = (s) => document.querySelectorAll(s);
+  const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
+  const telHref = (p) => 'tel:' + String(p).replace(/[^\d+]/g, '').replace(/^0/, '+33');
+  const ALLERGY = /allerg|gluten|lactose|arachide|cacahu|noix|fruits? à coque|cajou|crustac|œuf|oeuf|végan|vegan|intol/i;
+  const SERVICES = ['midi', 'soir'];
+  const view = { tab: 'resa', filter: 'all', extraDates: new Set() };
+
+  // ------------------------------ Session ------------------------------
+  const isAuthed = () => Number(localStorage.getItem(pro.sessionKey) || 0) > Date.now();
+  const login = () => localStorage.setItem(pro.sessionKey, String(Date.now() + pro.sessionHours * 3600e3));
+  const logout = () => localStorage.removeItem(pro.sessionKey);
+
+  function showApp() {
+    $('[data-login]').hidden = true;
+    $('[data-app]').hidden = false;
+    render();
+  }
+  function showLogin() {
+    $('[data-app]').hidden = true;
+    $('[data-login]').hidden = false;
+    $('#pin').value = '';
+    $('#pin').focus();
+  }
+
+  $('[data-login-form]').addEventListener('submit', (e) => {
+    e.preventDefault();
+    const ok = $('#pin').value.trim() === pro.demoPin;
+    $('[data-login-error]').hidden = ok;
+    if (!ok) {
+      const card = $('[data-login-form]');
+      card.classList.remove('shake');
+      void card.offsetWidth;
+      card.classList.add('shake');
+      $('#pin').select();
+      return;
+    }
+    login();
+    showApp();
+  });
+  $('[data-logout]').addEventListener('click', () => {
+    logout();
+    showLogin();
+  });
+  $('[data-reset]').addEventListener('click', () => {
+    if (!confirm('Réinitialiser toutes les données de démonstration ?')) return;
+    store.reset();
+    view.extraDates.clear();
+    render();
+    toast('Démo réinitialisée');
+  });
+
+  // ------------------------------ UI ------------------------------
+  let toastTimer;
+  function toast(msg) {
+    const t = $('[data-toast]');
+    t.textContent = msg;
+    t.classList.add('show');
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => t.classList.remove('show'), 2200);
+  }
+  $$('[data-ptab]').forEach((b) =>
+    b.addEventListener('click', () => {
+      view.tab = b.dataset.ptab;
+      $$('[data-ptab]').forEach((x) => x.setAttribute('aria-selected', String(x === b)));
+      $$('[data-pview]').forEach((v) => (v.hidden = v.dataset.pview !== view.tab));
+      $('[data-add-resa-toggle]').hidden = view.tab !== 'resa';
+      $('[data-add-form]').hidden = true;
+    }),
+  );
+  $$('[data-filter]').forEach((b) =>
+    b.addEventListener('click', () => {
+      view.filter = b.dataset.filter;
+      $$('[data-filter]').forEach((x) => x.setAttribute('aria-pressed', String(x === b)));
+      render();
+    }),
+  );
+  $('[data-goto]').addEventListener('change', (e) => {
+    const d = e.target.value;
+    if (!d) return;
+    view.extraDates.add(d);
+    render();
+    setTimeout(() => document.getElementById(`d-${view.tab}-${d}`)?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 50);
+  });
+
+  // Ajout manuel
+  const addForm = $('[data-add-form]');
+  $('[data-add-resa-toggle]').addEventListener('click', () => {
+    addForm.hidden = !addForm.hidden;
+    if (!addForm.hidden) {
+      const p = parisNow();
+      const f = (n) => addForm.querySelector(`[name=${n}]`);
+      f('date').min = p.date;
+      if (!f('date').value) f('date').value = p.date;
+      f('service').value = p.minutes >= toMinutes('15:00') ? 'soir' : 'midi';
+      f('name').focus();
+    }
+  });
+  $('[data-add-cancel]').addEventListener('click', () => {
+    addForm.reset();
+    addForm.hidden = true;
+  });
+  addForm.addEventListener('submit', (e) => {
+    e.preventDefault();
+    const fd = new FormData(addForm);
+    const err = $('[data-add-error]');
+    const r = {
+      id: uid('r'),
+      date: String(fd.get('date')),
+      service: String(fd.get('service')),
+      covers: Number(fd.get('covers')),
+      time: String(fd.get('time') || ''),
+      name: String(fd.get('name')).trim(),
+      phone: String(fd.get('phone')).trim(),
+      note: String(fd.get('note') || '').trim(),
+      status: rules.defaultStatus,
+      source: 'telephone',
+      createdAt: new Date().toISOString(),
+    };
+    if (!r.date || !r.name || !r.phone || !r.covers) {
+      err.textContent = 'Date, nom, téléphone et couverts sont obligatoires.';
+      err.hidden = false;
+      return;
+    }
+    if (isClosedDay(r.date) && !confirm('Le restaurant est fermé ce jour-là (dimanche). Ajouter quand même ?')) return;
+    const db = store.load();
+    const after = coversFor(db, r.date, r.service) + r.covers;
+    if (after > rules.capacity[r.service] && !confirm(`Attention : ${after} couverts pour une capacité de ${rules.capacity[r.service]}. Ajouter quand même ?`)) return;
+    err.hidden = true;
+    store.update((d) => d.reservations.push(r));
+    view.extraDates.add(r.date);
+    addForm.reset();
+    addForm.hidden = true;
+    render();
+    toast(`Réservation de ${r.name} ajoutée`);
+  });
+
+  // ------------------------------ Rendu ------------------------------
+  function dayGroups(db, kind) {
+    const today = parisNow().date;
+    const tomorrow = addDays(today, 1);
+    const items = kind === 'resa' ? db.reservations : db.orders;
+    const closures = kind === 'resa' ? db.closures.resa : db.closures.orders;
+    const dates = new Set([today, tomorrow, ...view.extraDates]);
+    items.forEach((x) => x.date >= today && dates.add(x.date));
+    Object.keys(closures).forEach((d) => d >= today && dates.add(d));
+    const sorted = [...dates].filter((d) => d >= today).sort();
+    return [
+      { id: 'today', title: "Aujourd'hui", dates: [today] },
+      { id: 'tomorrow', title: 'Demain', dates: [tomorrow] },
+      { id: 'future', title: 'Dates futures', dates: sorted.filter((d) => d > tomorrow) },
+    ];
+  }
+
+  function serviceTags(kind, date, service, db) {
+    const p = parisNow();
+    const tags = [];
+    const closed = kind === 'resa' ? db.closures.resa?.[date]?.[service] : db.closures.orders?.[date]?.[service];
+    if (closed) tags.push(`<span class="svc-tag">${kind === 'resa' ? 'Complet' : 'Commandes fermées'}</span>`);
+    const block = calendarBlock(date, service);
+    if (block?.startsWith('cutoff')) tags.push(`<span class="svc-tag cutoff">En ligne clos (${rules.cutoff[service].replace(':', 'h')})</span>`);
+    if (date === p.date) {
+      const h = hours.services[service];
+      const current = service === (p.minutes >= toMinutes('15:00') ? 'soir' : 'midi');
+      if (p.minutes >= toMinutes(h.open) - 60 && p.minutes < toMinutes(h.close)) tags.push('<span class="svc-tag now">En cours</span>');
+      else if (current) tags.push('<span class="svc-tag now">Service à venir</span>');
+    }
+    return tags.join('');
+  }
+
+  function resaCard(r) {
+    const allergy = r.note && ALLERGY.test(r.note);
+    return `<article class="pcard" data-card="resa" data-id="${r.id}" data-status="${r.status}">
+      <div class="pc-top">
+        <div>
+          <div class="pc-name">${esc(r.name)}</div>
+          <div class="pc-meta">${r.time ? '🕒 ' + esc(r.time.replace(':', 'h')) + ' · ' : ''}${esc(r.phone)} <span class="src">${r.source === 'telephone' ? '📞 Tél.' : '🌐 En ligne'}</span></div>
+        </div>
+        <div class="pc-big">${r.covers}<small>couvert${r.covers > 1 ? 's' : ''}</small></div>
+      </div>
+      ${r.note ? `<div class="note ${allergy ? 'allergy' : ''}">${allergy ? '⚠️ ' : '📝 '}${esc(r.note)}</div>` : ''}
+      <div class="status-row" role="group" aria-label="Statut">
+        ${reservationStatuses.map((s) => `<button type="button" data-set-status="${s.id}" data-s="${s.id}" aria-pressed="${r.status === s.id}">${s.label}</button>`).join('')}
+      </div>
+      <div class="pc-actions"><a class="call" href="${telHref(r.phone)}">📞 Appeler</a></div>
+    </article>`;
+  }
+
+  function orderCard(o) {
+    return `<article class="pcard" data-card="order" data-id="${o.id}" data-status="${o.status}">
+      <div class="pc-top">
+        <div>
+          <div class="pc-name">${esc(o.name)}</div>
+          <div class="pc-meta">${esc(o.phone)}</div>
+        </div>
+        <div class="pc-big">${esc(o.time.replace(':', 'h'))}<small>retrait</small></div>
+      </div>
+      <ul class="order-lines">
+        ${o.lines.map((l) => `<li class="sec-${l.section}"><span>${l.qty} × ${esc(l.name)}${l.egg ? ' <b>+ œuf</b>' : ''}</span><span>${formatPrice(l.total)}</span></li>`).join('')}
+        <li><strong>Total</strong><strong>${formatPrice(o.total)}</strong></li>
+      </ul>
+      ${o.note ? `<div class="note ${ALLERGY.test(o.note) ? 'allergy' : ''}">📝 ${esc(o.note)}</div>` : ''}
+      <div class="status-row" role="group" aria-label="Statut">
+        ${orderStatuses.map((s) => `<button type="button" data-set-status="${s.id}" data-s="${s.id}" aria-pressed="${o.status === s.id}">${s.label}</button>`).join('')}
+      </div>
+      <div class="pc-actions"><a class="call" href="${telHref(o.phone)}">📞 Appeler</a></div>
+    </article>`;
+  }
+
+  function serviceBlock(kind, date, service, db) {
+    const h = hours.services[service];
+    if (kind === 'resa') {
+      const list = db.reservations.filter((r) => r.date === date && r.service === service).sort((a, b) => (a.time || '99').localeCompare(b.time || '99'));
+      const active = list.filter((r) => r.status !== 'annulee');
+      const covers = coversFor(db, date, service);
+      const cap = rules.capacity[service];
+      const pct = Math.min(100, Math.round((covers / cap) * 100));
+      const full = !!db.closures.resa?.[date]?.[service];
+      return `<div class="svc-block ${service} ${full ? 'is-full' : ''}" data-block="resa-${date}-${service}">
+        <div class="svc-head">
+          <h3>${h.label}</h3>${serviceTags('resa', date, service, db)}
+          <div class="stats"><span><b>${active.length}</b> table${active.length > 1 ? 's' : ''}</span><span><b data-covers>${covers}</b> / ${cap} couverts</span></div>
+          <button type="button" class="btn btn-sm ${full ? 'btn-light' : 'btn-tomato'}" data-toggle-full="${date}|${service}">${full ? 'Rouvrir' : 'Marquer complet'}</button>
+        </div>
+        <div class="gauge ${pct >= 100 ? 'over' : pct >= 80 ? 'warn' : ''}" role="meter" aria-valuemin="0" aria-valuemax="${cap}" aria-valuenow="${covers}" aria-label="Taux de remplissage"><span style="width:${pct}%"></span></div>
+        <div class="gauge-label">${pct}% de la capacité · ${Math.max(0, cap - covers)} place(s) restante(s)${full ? ' · <strong>fermé à la réservation en ligne</strong>' : ''}</div>
+        <div class="cards">${list.length ? list.map(resaCard).join('') : '<p class="empty">Aucune réservation pour ce service.</p>'}</div>
+      </div>`;
+    }
+    const list = ordersFor(db, date, service).sort((a, b) => a.time.localeCompare(b.time));
+    const active = list.filter((o) => o.status !== 'annulee');
+    const ca = active.reduce((s, o) => s + o.total, 0);
+    const closed = !!db.closures.orders?.[date]?.[service];
+    return `<div class="svc-block ${service} ${closed ? 'is-full' : ''}" data-block="orders-${date}-${service}">
+      <div class="svc-head">
+        <h3>${h.label}</h3>${serviceTags('orders', date, service, db)}
+        <div class="stats"><span><b>${active.length}</b> commande${active.length > 1 ? 's' : ''}</span><span><b>${formatPrice(ca)}</b></span></div>
+        <button type="button" class="btn btn-sm ${closed ? 'btn-light' : 'btn-tomato'}" data-toggle-orders="${date}|${service}">${closed ? 'Rouvrir les commandes' : 'Fermer les commandes'}</button>
+      </div>
+      <div class="cards">${list.length ? list.map(orderCard).join('') : '<p class="empty">Aucune commande pour ce service.</p>'}</div>
+    </div>`;
+  }
+
+  function renderView(kind, db) {
+    const services = view.filter === 'all' ? SERVICES : [view.filter];
+    return dayGroups(db, kind)
+      .map((g) => {
+        const body = g.dates.length
+          ? g.dates
+              .map((d) => {
+                const title = `<div class="date-title" id="d-${kind}-${d}">${formatDayLong(d)}</div>`;
+                if (isClosedDay(d)) {
+                  const items = (kind === 'resa' ? db.reservations : db.orders).filter((x) => x.date === d);
+                  if (!items.length) return `${title}<div class="closed-day">Fermé — dimanche</div>`;
+                }
+                return title + services.map((s) => serviceBlock(kind, d, s, db)).join('');
+              })
+              .join('')
+          : '<p class="empty">Aucune réservation à venir au-delà de demain. Utilisez « Voir une date » pour gérer une date précise.</p>';
+        return `<div class="day-group" data-group="${g.id}"><h2>${g.title}</h2>${body}</div>`;
+      })
+      .join('');
+  }
+
+  function render() {
+    if (!isAuthed()) return showLogin();
+    const db = store.load();
+    const today = parisNow().date;
+    $('[data-pview="resa"]').innerHTML = renderView('resa', db);
+    $('[data-pview="orders"]').innerHTML = renderView('orders', db);
+    $('[data-count-resa]').textContent = String(db.reservations.filter((r) => r.date >= today && r.status !== 'annulee').length);
+    $('[data-count-orders]').textContent = String(db.orders.filter((o) => o.date >= today && !['annulee', 'recuperee'].includes(o.status)).length);
+    tick();
+  }
+
+  // Actions (délégation)
+  $('.board').addEventListener('click', (e) => {
+    const t = e.target.closest('button');
+    if (!t) return;
+    if (t.dataset.setStatus) {
+      const card = t.closest('[data-card]');
+      const kind = card.dataset.card;
+      store.update((db) => {
+        const list = kind === 'resa' ? db.reservations : db.orders;
+        const it = list.find((x) => x.id === card.dataset.id);
+        if (it) it.status = t.dataset.setStatus;
+      });
+      render();
+      toast(`Statut : ${t.textContent}`);
+    } else if (t.dataset.toggleFull || t.dataset.toggleOrders) {
+      const kind = t.dataset.toggleFull ? 'resa' : 'orders';
+      const [date, service] = (t.dataset.toggleFull || t.dataset.toggleOrders).split('|');
+      let nowClosed = false;
+      store.update((db) => {
+        const c = db.closures[kind];
+        c[date] ||= {};
+        nowClosed = !c[date][service];
+        if (nowClosed) c[date][service] = true;
+        else delete c[date][service];
+        if (!Object.keys(c[date]).length) delete c[date];
+      });
+      render();
+      toast(
+        kind === 'resa'
+          ? nowClosed ? 'Service marqué complet — réservations en ligne bloquées' : 'Service rouvert à la réservation'
+          : nowClosed ? 'Commandes en ligne fermées pour ce service' : 'Commandes en ligne rouvertes',
+      );
+    }
+  });
+
+  function tick() {
+    const el = $('[data-clock]');
+    if (!el) return;
+    const p = parisNow();
+    const hh = String(Math.floor(p.minutes / 60)).padStart(2, '0');
+    const mm = String(p.minutes % 60).padStart(2, '0');
+    el.textContent = `${formatDayLong(p.date)} · ${hh}h${mm}`;
+  }
+
+  // Synchronisation : nouvelles réservations depuis le site public (autre onglet)
+  window.addEventListener('storage', (e) => {
+    if (e.key === pro.storageKey && isAuthed()) render();
+    if (e.key === pro.sessionKey && !isAuthed()) showLogin();
+  });
+  setInterval(() => isAuthed() && !$('[data-app]').hidden && render(), 60_000);
+
+  // Démarrage : la session est conservée après actualisation de la page
+  if (isAuthed()) showApp();
+  else showLogin();
+</script>
